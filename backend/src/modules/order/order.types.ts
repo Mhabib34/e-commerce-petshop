@@ -13,6 +13,7 @@ export interface DirectCheckoutBody {
 
 export interface OrderQuery {
   status?: "PENDING" | "DIPROSES" | "SELESAI";
+  date?: string;
   page?: number;
   limit?: number;
 }

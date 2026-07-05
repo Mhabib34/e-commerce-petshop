@@ -1256,6 +1256,13 @@ paths:
           in: query
           schema:
             $ref: '#/components/schemas/OrderStatus'
+        - name: date
+          in: query
+          description: Filter pesanan berdasarkan tanggal
+          schema:
+            type: string
+            format: date
+            example: "2026-07-04"
         - name: page
           in: query
           schema:

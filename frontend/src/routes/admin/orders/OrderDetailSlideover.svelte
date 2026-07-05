@@ -297,14 +297,14 @@
 				>
 					<div class="relative">
 						<div
-							class="absolute left-[21px] w-3 h-3 rounded-full bg-[#059669] ring-4 ring-[#E6F4EA]"
+							class="absolute left-[-17px] top-1 w-3 h-3 rounded-full bg-[#059669] ring-4 ring-[#E6F4EA]"
 						></div>
 						<p class="text-sm font-bold text-gray-800">Pesanan Diproses</p>
 						<p class="text-xs text-gray-500 mt-0.5">{formatDate(order.createdAt)} • Oleh Admin</p>
 					</div>
 					<div class="relative">
 						<div
-							class="absolute left-[21px] w-3 h-3 rounded-full bg-[#D1D5DB] ring-4 ring-white"
+							class="absolute left-[-17px] top-1 w-3 h-3 rounded-full bg-[#D1D5DB] ring-4 ring-white"
 						></div>
 						<p class="text-sm font-bold text-gray-800">Pembayaran Diterima</p>
 						<p class="text-xs text-gray-500 mt-0.5">{formatDate(order.createdAt)}</p>

@@ -6,6 +6,7 @@
 	import { X, CloudUpload, PawPrint, Layers, Plus, Trash2 } from 'lucide-svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
+	import { untrack } from 'svelte';
 
 	let {
 		showForm = $bindable(false),
@@ -33,36 +34,43 @@
 
 	// Initialize form when editingProduct or showForm changes
 	$effect(() => {
-		if (showForm) {
-			if (editingProduct) {
-				formName = editingProduct.name;
-				formDescription = '';
-				formPrice = editingProduct.price;
-				formStock = editingProduct.stock;
-				formCategoryId = editingProduct.category?.id ?? '';
-				formImage = null;
-				if (imagePreviewUrl) {
-					URL.revokeObjectURL(imagePreviewUrl);
-					imagePreviewUrl = null;
+		const isOpen = showForm;
+		const product = editingProduct;
+
+		if (isOpen) {
+			untrack(() => {
+				if (product) {
+					formName = product.name;
+					//eslint-disable-next-line
+					formDescription = (product as any).description || '';
+					formPrice = product.price;
+					formStock = product.stock;
+					formCategoryId = product.category?.id ?? '';
+					formImage = null;
+					if (imagePreviewUrl) {
+						URL.revokeObjectURL(imagePreviewUrl);
+					}
+					if (product.imageUrl) {
+						imagePreviewUrl = `${BACKEND_URL}${product.imageUrl}`;
+					} else {
+						imagePreviewUrl = null;
+					}
+					formVariants = product.variants ? JSON.parse(JSON.stringify(product.variants)) : [];
+				} else {
+					// Reset form for create
+					formName = '';
+					formDescription = '';
+					formPrice = 0;
+					formStock = 0;
+					formCategoryId = '';
+					formImage = null;
+					if (imagePreviewUrl) {
+						URL.revokeObjectURL(imagePreviewUrl);
+						imagePreviewUrl = null;
+					}
+					formVariants = [];
 				}
-				if (editingProduct.imageUrl) {
-					imagePreviewUrl = `${BACKEND_URL}${editingProduct.imageUrl}`;
-				}
-				formVariants = [];
-			} else {
-				// Reset form for create
-				formName = '';
-				formDescription = '';
-				formPrice = 0;
-				formStock = 0;
-				formCategoryId = '';
-				formImage = null;
-				if (imagePreviewUrl) {
-					URL.revokeObjectURL(imagePreviewUrl);
-					imagePreviewUrl = null;
-				}
-				formVariants = [];
-			}
+			});
 		}
 	});
 

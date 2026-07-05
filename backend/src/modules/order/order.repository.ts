@@ -30,11 +30,21 @@ export const orderRepository = {
   },
 
   async findAll(query: OrderQuery) {
-    const { status, page = 1, limit = 10 } = query;
+    const { status, date, page = 1, limit = 10 } = query;
     const skip = (page - 1) * limit;
+
+    let createdAtFilter = undefined;
+    if (date) {
+      const start = new Date(date);
+      start.setUTCHours(0, 0, 0, 0);
+      const end = new Date(date);
+      end.setUTCHours(23, 59, 59, 999);
+      createdAtFilter = { gte: start, lte: end };
+    }
 
     const where = {
       ...(status && { status }),
+      ...(createdAtFilter && { createdAt: createdAtFilter }),
     };
 
     const [items, total] = await Promise.all([

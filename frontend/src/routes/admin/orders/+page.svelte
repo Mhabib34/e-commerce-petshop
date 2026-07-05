@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { useAdminOrders } from '$lib/queries/order';
 	import type { Order, OrderStatus } from '$lib/types/order.type';
-	import { Search, Calendar, Download } from 'lucide-svelte';
+	import { Search, Calendar, Download, X } from 'lucide-svelte';
 	import OrderDetailSlideover from './OrderDetailSlideover.svelte';
 	import { toast } from 'svelte-sonner';
 	
@@ -12,12 +12,14 @@
 	import { PUBLIC_APP_NAME } from '$env/static/public';
 
 	let statusFilter = $state<OrderStatus | ''>('');
+	let dateFilter = $state('');
 	let search = $state('');
 	let currentPage = $state(1);
 	const limit = 10;
 
 	const ordersQuery = useAdminOrders(() => ({
 		status: statusFilter || undefined,
+		date: dateFilter || undefined,
 		page: currentPage,
 		limit
 	}));
@@ -165,9 +167,24 @@
 		</div>
 
 		<div class="flex gap-3">
-			<button class="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 px-4 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm">
-				<Calendar size={16} /> Pilih Tanggal
-			</button>
+			<div class="relative flex items-center">
+				<div class="absolute left-3 text-gray-500 pointer-events-none">
+					<Calendar size={16} />
+				</div>
+				<input 
+					type="date" 
+					bind:value={dateFilter} 
+					class="pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 transition-all shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20"
+				/>
+				{#if dateFilter}
+					<button 
+						onclick={() => dateFilter = ''} 
+						class="absolute -top-1.5 -right-1.5 bg-gray-200 hover:bg-gray-300 rounded-full p-0.5 text-gray-600 transition-colors z-20 cursor-pointer"
+					>
+						<X size={12} />
+					</button>
+				{/if}
+			</div>
 			<button
 				onclick={exportToCSV}
 				class="flex items-center gap-2 bg-[#991B1B] hover:bg-[#7F1D1D] text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm cursor-pointer"
