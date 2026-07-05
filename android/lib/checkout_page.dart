@@ -88,9 +88,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
         throw Exception("Token tidak ditemukan, silakan login kembali.");
       }
 
+      String backendPaymentMethod = "DUMMY";
+      if (_selectedPaymentMethod == "COD (Bayar di Tempat)") {
+        backendPaymentMethod = "COD";
+      }
+
       // Payload untuk backend
       Map<String, dynamic> payload = {
-        'paymentMethod': _selectedPaymentMethod,
+        'paymentMethod': backendPaymentMethod,
         'shippingAddress': _shippingAddress,
       };
 
