@@ -3,6 +3,7 @@ import type { OrderStatus } from "$lib/types/order.type";
 
 export type GetOrdersParams = {
   status?: OrderStatus;
+  date?: string;
   page?: number;
   limit?: number;
 };

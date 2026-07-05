@@ -19,9 +19,10 @@ export const dashboardController = {
 
   async getAllOrders(req: Request, res: Response, next: NextFunction) {
     try {
-      const { status, page, limit } = req.query as Record<string, string>;
+      const { status, date, page, limit } = req.query as Record<string, string>;
       const { items, meta } = await dashboardService.getAllOrders({
         status: status as "PENDING" | "DIPROSES" | "SELESAI" | undefined,
+        date: date ? date : undefined,
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
       });
