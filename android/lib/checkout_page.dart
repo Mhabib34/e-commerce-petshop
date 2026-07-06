@@ -3,6 +3,16 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
+import 'core/cart_notifier.dart';
+
+class _CheckoutColors {
+  static const background = Color(0xFFFDF0E6);
+  static const primary = Color(0xFFF16453);
+  static const titleText = Color(0xFF201F1F);
+  static const subtitleText = Color(0xFF6E6E6E);
+  static const cardBg = Color(0xFFFFFFFF);
+  static const chipBg = Color(0xFFF3EFE9);
+}
 
 class CheckoutPage extends StatefulWidget {
   final List<Map<String, dynamic>> checkoutItems;
@@ -20,26 +30,44 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   final Dio _dio = Dio();
+  final TextEditingController _addressController = TextEditingController();
+
   bool _isLoading = false;
+  bool _isFetchingProfile = true;
 
-  // Mocked data for customer info, address, and payment method
-  String _customerName = "Memuat...";
-  String _customerPhone = "Memuat...";
-  String _shippingAddress = "Memuat alamat...";
-  String _selectedPaymentMethod = "Transfer Bank";
+  // 'COD' atau 'E-Wallet' (di-map ke 'DUMMY' saat kirim ke API)
+  String _selectedPaymentMethod = 'COD';
 
-  final List<String> _paymentMethods = [
-    "Transfer Bank",
-    "Gopay",
-    "OVO",
-    "DANA",
-    "COD (Bayar di Tempat)"
-  ];
+  static const double _shippingFee = 15000;
+
+  // Salinan lokal & mutable dari checkoutItems, supaya quantity bisa diubah
+  // di halaman ini tanpa mengubah widget.checkoutItems (final).
+  late List<Map<String, dynamic>> _items;
+
+  // Quantity asli tiap item keranjang (keyed by cartItemId), dipakai untuk
+  // tahu item mana saja yang perlu di-sync ke server saat checkout ditekan.
+  late final Map<String, int> _originalQuantities;
 
   @override
   void initState() {
     super.initState();
+    _items = widget.checkoutItems
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    _originalQuantities = {
+      for (final item in _items)
+        if (item['cartItemId'] != null)
+          item['cartItemId'].toString(): (item['quantity'] as int? ?? 1),
+    };
+
     _fetchCustomerInfo();
+  }
+
+  @override
+  void dispose() {
+    _addressController.dispose();
+    super.dispose();
   }
 
   Future<String?> _getToken() async {
@@ -47,68 +75,164 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return prefs.getString('jwt_token');
   }
 
-  // TODO: Sesuaikan dengan endpoint profile backend Anda
+  // Prefill alamat dari /auth/me kalau tersedia (API belum tentu punya field
+  // 'address', jadi kalau nggak ada, biarkan kosong dan user isi manual).
   Future<void> _fetchCustomerInfo() async {
     try {
       final token = await _getToken();
-      if (token == null) return;
+      if (token == null) {
+        setState(() => _isFetchingProfile = false);
+        return;
+      }
 
       final response = await _dio.get(
-        '${ApiConstants.baseUrl}/auth/me', // Menggunakan endpoint /auth/me sesuai spec
+        '${ApiConstants.baseUrl}/auth/me',
         options: Options(headers: {'Authorization': 'Bearer $token'}),
       );
 
       if (response.statusCode == 200 && response.data['success'] == true) {
         final data = response.data['data'];
-        setState(() {
-          _customerName = data['name'] ?? 'Nama Pengguna';
-          _customerPhone = data['phone'] ?? '0812xxxxxxxx';
-          _shippingAddress = data['address'] ?? 'Jl. Contoh Alamat No. 123, Kota, Provinsi';
-        });
+        final address = data['address'];
+        if (address != null && address.toString().isNotEmpty) {
+          _addressController.text = address.toString();
+        }
       }
     } catch (e) {
-      debugPrint("Error fetching profile: $e");
-      // Menggunakan data dummy jika API gagal / belum tersedia
-      setState(() {
-        _customerName = "Budi Santoso";
-        _customerPhone = "081234567890";
-        _shippingAddress = "Jl. Merdeka No. 45, Jakarta Selatan";
-      });
+      debugPrint('Gagal memuat profil: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingProfile = false);
+      }
     }
   }
 
-  Future<void> _processCheckout() async {
+  num _parsePrice(dynamic rawValue) {
+    if (rawValue is num) return rawValue;
+    if (rawValue is String) return num.tryParse(rawValue) ?? 0;
+    return 0;
+  }
+
+  // Stok tersedia untuk item ini. Kalau data 'stock' tidak dikirim dari
+  // halaman sebelumnya (cart / detail produk), fallback ke angka besar
+  // supaya stepper tetap bisa dipakai tanpa membatasi (tidak ideal, jadi
+  // sebaiknya field 'stock' selalu disertakan saat membangun checkoutItems).
+  int _getStock(Map<String, dynamic> item) {
+    final raw = item['stock'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw) ?? 999999;
+    return 999999;
+  }
+
+  String _formatRupiah(num value) {
+    final str = value.toInt().toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      final posFromRight = str.length - i;
+      buffer.write(str[i]);
+      if (posFromRight > 1 && posFromRight % 3 == 1) buffer.write('.');
+    }
+    return 'Rp $buffer';
+  }
+
+  String _getImageUrl(String? rawPath) {
+    if (rawPath == null || rawPath.isEmpty) return '';
+    if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+      return rawPath;
+    }
+    final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
+    final path = rawPath.startsWith('/') ? rawPath : '/uploads/$rawPath';
+    return '$serverUrl$path';
+  }
+
+  num _calculateSubtotal() {
+    num total = 0;
+    for (var item in _items) {
+      final price = _parsePrice(item['price']);
+      final quantity = item['quantity'] as int? ?? 1;
+      total += price * quantity;
+    }
+    return total;
+  }
+
+  // Naik/turunkan quantity item ke-[index], dibatasi minimal 1 dan maksimal
+  // sesuai stok yang tersedia.
+  void _updateQuantity(int index, int delta) {
+    final item = _items[index];
+    final currentQty = item['quantity'] as int? ?? 1;
+    final maxStock = _getStock(item);
+    final newQty = currentQty + delta;
+
+    if (newQty < 1) return;
+
+    if (newQty > maxStock) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Stok tersisa hanya $maxStock')));
+      return;
+    }
+
     setState(() {
-      _isLoading = true;
+      _items[index] = {..._items[index], 'quantity': newQty};
     });
+  }
+
+  Future<void> _processCheckout() async {
+    if (_addressController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Alamat pengiriman wajib diisi')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
 
     try {
       final token = await _getToken();
       if (token == null) {
-        throw Exception("Token tidak ditemukan, silakan login kembali.");
+        throw Exception('Token tidak ditemukan, silakan login kembali.');
       }
 
-      String backendPaymentMethod = "DUMMY";
-      if (_selectedPaymentMethod == "COD (Bayar di Tempat)") {
-        backendPaymentMethod = "COD";
+      // Sesuai enum API: PaymentMethod = [COD, DUMMY]
+      final backendPaymentMethod = _selectedPaymentMethod == 'COD'
+          ? 'COD'
+          : 'DUMMY';
+
+      if (!widget.isDirectCheckout) {
+        // POST /orders hanya menerima cartItemIds, tidak ada field quantity.
+        // Jadi kalau user mengubah qty di halaman ini, item keranjang yang
+        // sebenarnya harus di-update dulu lewat PUT /cart/{itemId} sebelum
+        // checkout dijalankan, supaya order dibuat dengan qty yang benar.
+        for (final item in _items) {
+          final cartItemId = item['cartItemId'];
+          if (cartItemId == null) continue;
+
+          final newQty = item['quantity'] as int? ?? 1;
+          final oldQty = _originalQuantities[cartItemId.toString()];
+
+          if (oldQty != null && newQty != oldQty) {
+            await _dio.put(
+              '${ApiConstants.baseUrl}/cart/$cartItemId',
+              options: Options(headers: {'Authorization': 'Bearer $token'}),
+              data: {'quantity': newQty},
+            );
+          }
+        }
       }
 
-      // Payload untuk backend
-      Map<String, dynamic> payload = {
+      final Map<String, dynamic> payload = {
         'paymentMethod': backendPaymentMethod,
-        'shippingAddress': _shippingAddress,
+        'shippingAddress': _addressController.text.trim(),
       };
 
       String endpoint = '${ApiConstants.baseUrl}/orders';
 
       if (widget.isDirectCheckout) {
-        // Jika direct checkout, kirim variantId dan quantity
         endpoint = '${ApiConstants.baseUrl}/orders/direct';
-        payload['variantId'] = widget.checkoutItems[0]['id'];
-        payload['quantity'] = widget.checkoutItems[0]['quantity'];
+        payload['variantId'] = _items[0]['id'];
+        payload['quantity'] = _items[0]['quantity'];
       } else {
-        // Jika dari keranjang, kirim array ID dari cart item
-        payload['cartItemIds'] = widget.checkoutItems.map((e) => e['cartItemId']).toList();
+        payload['cartItemIds'] = _items.map((e) => e['cartItemId']).toList();
       }
 
       final response = await _dio.post(
@@ -117,263 +241,498 @@ class _CheckoutPageState extends State<CheckoutPage> {
         data: payload,
       );
 
-      if ((response.statusCode == 200 || response.statusCode == 201) && response.data['success'] == true) {
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          response.data['success'] == true) {
+        // Item di keranjang berkurang setelah checkout -> sinkronkan badge
+        CartNotifier.instance.refresh();
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(response.data['message'] ?? 'Pesanan berhasil dibuat!')),
+            SnackBar(
+              content: Text(
+                response.data['message'] ?? 'Pesanan berhasil dibuat!',
+              ),
+            ),
           );
-          // Kembali ke halaman home / success page
           Navigator.popUntil(context, (route) => route.isFirst);
         }
       } else {
         throw Exception(response.data['message'] ?? 'Gagal membuat pesanan');
       }
-    } catch (e) {
-      debugPrint("Checkout error: $e");
+    } on DioException catch (e) {
+      // Tangkap khusus error dari server (mis. "Stok tidak mencukupi" dari
+      // PUT /cart/{itemId} atau POST /orders) supaya pesannya informatif.
+      final responseData = e.response?.data;
+      final serverMessage =
+          (responseData is Map && responseData['message'] != null)
+          ? responseData['message'].toString()
+          : null;
+
+      debugPrint('Checkout error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(
+            content: Text(
+              serverMessage ?? 'Gagal membuat pesanan: ${e.message}',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Checkout error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuat pesanan: ${e.toString()}')),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  String _getImageUrl(String? filename) {
-    if (filename == null || filename.isEmpty) return '';
-    final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
-    return '$serverUrl/uploads/$filename';
-  }
-
-  double _calculateSubtotal() {
-    double total = 0;
-    for (var item in widget.checkoutItems) {
-      final price = double.tryParse(item['price'].toString()) ?? 0.0;
-      final quantity = item['quantity'] as int? ?? 1;
-      total += (price * quantity);
-    }
-    return total;
   }
 
   @override
   Widget build(BuildContext context) {
     final subtotal = _calculateSubtotal();
-    final shippingFee = 15000.0; // Contoh biaya ongkir statis
-    final total = subtotal + shippingFee;
+    final total = subtotal + _shippingFee;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Checkout'),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Informasi Pelanggan & Alamat
-                  const Text(
-                    'Informasi Pengiriman',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Card(
-                    elevation: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.person, color: Colors.deepPurple),
-                              const SizedBox(width: 8),
-                              Text(_customerName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              const SizedBox(width: 8),
-                              Text('($_customerPhone)', style: const TextStyle(color: Colors.grey)),
-                            ],
-                          ),
-                          const Divider(),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.location_on, color: Colors.deepPurple),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _shippingAddress,
-                                  style: const TextStyle(height: 1.5),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+      backgroundColor: _CheckoutColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionTitle(Icons.location_on, 'Alamat Pengiriman'),
+                    const SizedBox(height: 10),
+                    _buildAddressField(),
+                    const SizedBox(height: 22),
+                    _buildSectionTitle(
+                      Icons.payments_outlined,
+                      'Metode Pembayaran',
                     ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 2. Daftar Produk yang Dibeli
-                  const Text(
-                    'Produk Dipesan',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: widget.checkoutItems.length,
-                    itemBuilder: (context, index) {
-                      final item = widget.checkoutItems[index];
-                      final imageUrl = _getImageUrl(item['imageUrl']);
-                      final price = double.tryParse(item['price'].toString()) ?? 0.0;
-                      final quantity = item['quantity'] as int? ?? 1;
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8.0),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 60,
-                                height: 60,
-                                color: Colors.grey[200],
-                                child: imageUrl.isNotEmpty
-                                    ? CachedNetworkImage(
-                                        imageUrl: imageUrl,
-                                        fit: BoxFit.cover,
-                                        errorWidget: (context, url, error) => const Icon(Icons.image_not_supported),
-                                      )
-                                    : const Icon(Icons.pets),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item['name'] ?? 'No Name',
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text('Rp $price x $quantity'),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                'Rp ${price * quantity}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 3. Metode Pembayaran
-                  const Text(
-                    'Metode Pembayaran',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Card(
-                    elevation: 2,
-                    child: Column(
-                      children: _paymentMethods.map((method) {
-                        return RadioListTile<String>(
-                          title: Text(method),
-                          value: method,
-                          groupValue: _selectedPaymentMethod,
-                          onChanged: (String? value) {
-                            setState(() {
-                              _selectedPaymentMethod = value!;
-                            });
-                          },
-                        );
-                      }).toList(),
+                    const SizedBox(height: 10),
+                    _buildPaymentMethods(),
+                    const SizedBox(height: 22),
+                    _buildSectionTitle(
+                      Icons.receipt_long_outlined,
+                      'Ringkasan Pesanan',
                     ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 4. Ringkasan Pesanan
-                  const Text(
-                    'Ringkasan Belanja',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Card(
-                    elevation: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Subtotal Produk', style: TextStyle(color: Colors.grey)),
-                              Text('Rp $subtotal'),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Biaya Pengiriman', style: TextStyle(color: Colors.grey)),
-                              Text('Rp $shippingFee'),
-                            ],
-                          ),
-                          const Divider(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Total Tagihan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              Text(
-                                'Rp $total',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                  color: Colors.deepPurple,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Tombol Checkout
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _processCheckout,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        backgroundColor: Colors.deepPurple,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text(
-                        'Buat Pesanan',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                    const SizedBox(height: 10),
+                    _buildOrderSummary(subtotal: subtotal, total: total),
+                  ],
+                ),
               ),
             ),
+            _buildBottomButton(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back, color: _CheckoutColors.primary),
+            onPressed: () => Navigator.pop(context),
+          ),
+          const SizedBox(width: 4),
+          const Text(
+            'Checkout',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: _CheckoutColors.primary,
+            ),
+          ),
+          const Spacer(),
+          const CircleAvatar(
+            radius: 18,
+            backgroundColor: Color(0xFFF3D9CC),
+            child: Icon(Icons.person, color: Colors.white, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(IconData icon, String title) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: _CheckoutColors.titleText),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.bold,
+            color: _CheckoutColors.titleText,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddressField() {
+    return Container(
+      decoration: BoxDecoration(
+        color: _CheckoutColors.cardBg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Stack(
+        children: [
+          TextField(
+            controller: _addressController,
+            maxLines: 3,
+            enabled: !_isFetchingProfile,
+            style: const TextStyle(fontSize: 13.5),
+            decoration: const InputDecoration(
+              hintText: 'Masukkan alamat pengiriman lengkap Anda di sini...',
+              hintStyle: TextStyle(color: Color(0xFFB0AFAF), fontSize: 13.5),
+              contentPadding: EdgeInsets.all(16),
+              border: InputBorder.none,
+            ),
+          ),
+          if (_isFetchingProfile)
+            const Positioned(
+              top: 14,
+              right: 14,
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            const Positioned(
+              bottom: 10,
+              right: 12,
+              child: Icon(
+                Icons.push_pin,
+                size: 18,
+                color: _CheckoutColors.primary,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentMethods() {
+    return Row(
+      children: [
+        Expanded(
+          child: _paymentOption(
+            label: 'COD',
+            icon: Icons.payments_outlined,
+            value: 'COD',
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _paymentOption(
+            label: 'E-Wallet',
+            icon: Icons.account_balance_wallet_outlined,
+            value: 'E-Wallet',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _paymentOption({
+    required String label,
+    required IconData icon,
+    required String value,
+  }) {
+    final isSelected = _selectedPaymentMethod == value;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedPaymentMethod = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        decoration: BoxDecoration(
+          color: _CheckoutColors.cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected ? _CheckoutColors.primary : Colors.transparent,
+            width: 1.6,
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: _CheckoutColors.chipBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 20, color: _CheckoutColors.titleText),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: _CheckoutColors.titleText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrderSummary({required num subtotal, required num total}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _CheckoutColors.cardBg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _items.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 14),
+            itemBuilder: (context, index) {
+              final item = _items[index];
+              final imageUrl = _getImageUrl(item['imageUrl']);
+              final price = _parsePrice(item['price']);
+              final quantity = item['quantity'] as int? ?? 1;
+              final maxStock = _getStock(item);
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      color: Colors.grey[100],
+                      child: imageUrl.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: imageUrl,
+                              fit: BoxFit.cover,
+                              errorWidget: (context, url, error) => const Icon(
+                                Icons.image_not_supported,
+                                size: 20,
+                                color: Colors.grey,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.pets,
+                              size: 20,
+                              color: Colors.grey,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item['name'] ?? 'No Name',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: _CheckoutColors.titleText,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        _buildQuantityStepper(index, quantity, maxStock),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _formatRupiah(price * quantity),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: _CheckoutColors.primary,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1),
+          ),
+          _summaryRow('Subtotal', _formatRupiah(subtotal)),
+          const SizedBox(height: 8),
+          _summaryRow('Biaya Pengiriman', _formatRupiah(_shippingFee)),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Total',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _CheckoutColors.titleText,
+                ),
+              ),
+              Text(
+                _formatRupiah(total),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: _CheckoutColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuantityStepper(int index, int quantity, int maxStock) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _stepperButton(
+          icon: Icons.remove,
+          onTap: quantity > 1 ? () => _updateQuantity(index, -1) : null,
+        ),
+        Container(
+          width: 32,
+          alignment: Alignment.center,
+          child: Text(
+            '$quantity',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _CheckoutColors.titleText,
+            ),
+          ),
+        ),
+        _stepperButton(
+          icon: Icons.add,
+          onTap: quantity < maxStock ? () => _updateQuantity(index, 1) : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _stepperButton({
+    required IconData icon,
+    required VoidCallback? onTap,
+  }) {
+    final isEnabled = onTap != null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          color: isEnabled ? _CheckoutColors.chipBg : Colors.grey[100],
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          size: 14,
+          color: isEnabled ? _CheckoutColors.primary : Colors.grey[400],
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            color: _CheckoutColors.subtitleText,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            color: _CheckoutColors.titleText,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBottomButton() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      decoration: BoxDecoration(
+        color: _CheckoutColors.background,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _isLoading ? null : _processCheckout,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _CheckoutColors.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+          child: _isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Text(
+                      'Buat Pesanan',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(width: 6),
+                    Icon(Icons.arrow_forward, size: 18),
+                  ],
+                ),
+        ),
+      ),
     );
   }
 }

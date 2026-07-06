@@ -19,6 +19,7 @@ export interface UpdateProductBody {
   price?: number;
   stock?: number;
   categoryId?: string;
+  variants?: VariantInput[];
 }
 
 export interface ProductQuery {

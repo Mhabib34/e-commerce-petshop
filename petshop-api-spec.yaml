@@ -51,6 +51,15 @@ components:
         message:
           type: string
           example: "Terjadi kesalahan"
+        errors:
+          type: object
+          description: Detail error validasi (opsional)
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            name: ["String must contain at least 1 character(s)"]
 
     PaginationMeta:
       type: object
@@ -533,6 +542,8 @@ components:
           example:
             success: false
             message: "Email sudah digunakan"
+            errors:
+              email: ["Email sudah digunakan"]
 
 # ─────────────────────────────────────────
 # PATHS
@@ -899,7 +910,7 @@ paths:
                   format: binary
                 variants:
                   type: string
-                  description: JSON string array of variants (replace all)
+                  description: JSON string array of variants (replace all). Mengirim array kosong `[]` akan menghapus semua varian.
                   example: '[{"name":"Biru - M","price":160000,"stock":15}]'
       responses:
         '200':

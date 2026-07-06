@@ -9,17 +9,18 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
-  // Zod validation error
   if (err instanceof ZodError) {
     const errors: Record<string, string[]> = {};
+    const messages: string[] = [];
     for (const issue of err.issues) {
       const key = issue.path.join(".") || "root";
       if (!errors[key]) errors[key] = [];
       errors[key]!.push(issue.message);
+      messages.push(issue.message);
     }
     res.status(422).json({
       success: false,
-      message: "Validation failed",
+      message: messages.join(", ") || "Validation failed",
       errors,
     });
     return;

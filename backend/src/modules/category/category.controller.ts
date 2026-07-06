@@ -4,7 +4,6 @@ import { categoryService } from "./category.service.ts";
 
 const createSchema = z.object({
   name: z.string().min(1),
-  slug: z.string().min(1).regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric with hyphens"),
 });
 
 const updateSchema = createSchema.partial();
@@ -22,7 +21,8 @@ export const categoryController = {
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const body = createSchema.parse(req.body);
-      const data = await categoryService.create(body);
+      const slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      const data = await categoryService.create({ ...body, slug });
       res.status(201).json({ success: true, data });
     } catch (err) {
       next(err);
@@ -33,7 +33,13 @@ export const categoryController = {
     try {
       const body = updateSchema.parse(req.body);
       const id = req.params["id"] as string;
-      const data = await categoryService.update(id, body);
+      
+      const payload: any = { ...body };
+      if (body.name) {
+        payload.slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      }
+
+      const data = await categoryService.update(id, payload);
       res.json({ success: true, data });
     } catch (err) {
       next(err);
