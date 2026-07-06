@@ -50,11 +50,18 @@ export const productRepository = {
   },
 
   async update(id: string, data: UpdateProductBody, imageUrl?: string) {
+    const { variants, ...productData } = data;
     return prisma.product.update({
       where: { id },
       data: {
-        ...data,
+        ...productData,
         ...(imageUrl !== undefined && { imageUrl }),
+        ...(variants !== undefined && {
+          variants: {
+            deleteMany: {},
+            create: variants,
+          },
+        }),
       },
       include: { category: true, variants: true },
     });

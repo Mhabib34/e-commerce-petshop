@@ -28,6 +28,12 @@ const updateSchema = z.object({
   price: z.coerce.number().positive().optional(),
   stock: z.coerce.number().int().min(0).optional(),
   categoryId: z.string().uuid().optional(),
+  variants: z
+    .preprocess(
+      (val) => (typeof val === "string" ? JSON.parse(val) : val),
+      z.array(variantSchema).optional()
+    )
+    .optional(),
 });
 
 export const productController = {

@@ -122,9 +122,7 @@
 		if (formImage) {
 			fd.append('image', formImage);
 		}
-		if (formVariants.length > 0) {
-			fd.append('variants', JSON.stringify(formVariants));
-		}
+		fd.append('variants', JSON.stringify(formVariants));
 
 		onSubmit(fd);
 	}
