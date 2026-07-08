@@ -1,0 +1,408 @@
+import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'core/constants/api_constants.dart';
+
+class OrderDetailPage extends StatefulWidget {
+  final String orderId;
+
+  const OrderDetailPage({super.key, required this.orderId});
+
+  @override
+  State<OrderDetailPage> createState() => _OrderDetailPageState();
+}
+
+class _OrderDetailPageState extends State<OrderDetailPage> {
+  static const _primaryColor = Color(0xFFF16453);
+  static const _bgColor = Color(0xFFFDF1E7);
+  static const _discountColor = Color(0xFF1F8A5E);
+
+  final Dio _dio = Dio();
+  Map<String, dynamic>? _order;
+  bool _isLoading = true;
+  String _errorMessage = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchOrderDetail();
+  }
+
+  Future<String?> _getToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('jwt_token');
+  }
+
+  Future<void> _fetchOrderDetail() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = '';
+    });
+
+    try {
+      final token = await _getToken();
+      final response = await _dio.get(
+        '${ApiConstants.baseUrl}/orders/${widget.orderId}',
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        setState(() {
+          _order = response.data['data'];
+          _isLoading = false;
+        });
+      } else {
+        throw Exception(
+          response.data['message'] ?? 'Gagal memuat detail pesanan',
+        );
+      }
+    } catch (e) {
+      debugPrint("Error fetching order detail: $e");
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat detail pesanan. Silakan coba lagi.';
+      });
+    }
+  }
+
+  String _getImageUrl(String? rawPath) {
+    if (rawPath == null || rawPath.isEmpty) return '';
+    // Kalau backend sudah kirim full URL (http://... atau https://...), pakai apa adanya
+    if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+      return rawPath;
+    }
+    final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
+    // Kalau rawPath sudah diawali '/' (misal "/uploads/nama.png"), jangan tambah "/uploads/" lagi
+    final path = rawPath.startsWith('/') ? rawPath : '/uploads/$rawPath';
+    return '$serverUrl$path';
+  }
+
+  String _formatRupiah(dynamic value) {
+    final parsed = double.tryParse(value.toString()) ?? 0;
+    final intValue = parsed.round();
+    final str = intValue.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      final remaining = str.length - i;
+      if (i > 0 && remaining % 3 == 0) buffer.write('.');
+      buffer.write(str[i]);
+    }
+    return 'Rp ${buffer.toString()}';
+  }
+
+  Map<String, Color> _statusColors(String status) {
+    switch (status) {
+      case 'PENDING':
+        return {'bg': const Color(0xFFF7E4A8), 'fg': const Color(0xFF8A6D1D)};
+      case 'DIPROSES':
+        return {'bg': const Color(0xFFBCEAE2), 'fg': const Color(0xFF15746A)};
+      case 'SELESAI':
+        return {'bg': const Color(0xFFC7EAC9), 'fg': const Color(0xFF1F7A32)};
+      default:
+        return {'bg': Colors.grey.shade300, 'fg': Colors.grey.shade800};
+    }
+  }
+
+  double _subtotal(List items) {
+    double total = 0;
+    for (final item in items) {
+      final price = double.tryParse(item['price'].toString()) ?? 0;
+      final qty = item['quantity'] as int? ?? 1;
+      total += price * qty;
+    }
+    return total;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bgColor,
+      appBar: AppBar(
+        backgroundColor: _bgColor,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: const Text(
+          'Detail Pesanan',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+        ),
+        centerTitle: false,
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage.isNotEmpty
+          ? Center(child: Text(_errorMessage))
+          : _order == null
+          ? const Center(child: Text('Pesanan tidak ditemukan'))
+          : _buildContent(),
+    );
+  }
+
+  Widget _sectionHeader(IconData icon, String label) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: _primaryColor),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContent() {
+    final order = _order!;
+    final status = order['status']?.toString() ?? '';
+    final colors = _statusColors(status);
+    final items = (order['items'] as List?) ?? [];
+    final subtotal = _subtotal(items);
+    const shippingFee = 0.0;
+    const discount = 0.0;
+    final totalPrice = order['totalPrice'];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        // Status pill besar, di tengah
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+            decoration: BoxDecoration(
+              color: colors['bg'],
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Text(
+              status,
+              style: TextStyle(
+                color: colors['fg'],
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // Card utama: Daftar Produk, Informasi Pengiriman, Metode Pembayaran
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _sectionHeader(Icons.shopping_bag_outlined, 'Daftar Produk'),
+              const SizedBox(height: 14),
+              ...items.map((item) {
+                final variant = item['variant'] ?? {};
+                final product = variant['product'] ?? {};
+                final imageUrl = _getImageUrl(product['imageUrl']?.toString());
+                final quantity = item['quantity'] ?? 1;
+                final price = item['price'];
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 60,
+                          height: 60,
+                          color: Colors.grey[200],
+                          child: imageUrl.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: imageUrl,
+                                  fit: BoxFit.cover,
+                                  placeholder: (context, url) => const Center(
+                                    child: SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (context, url, error) =>
+                                      const Icon(
+                                        Icons.image_not_supported,
+                                        color: Colors.grey,
+                                        size: 20,
+                                      ),
+                                )
+                              : const Icon(
+                                  Icons.image_outlined,
+                                  color: Colors.grey,
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              product['name']?.toString() ?? 'No Name',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14.5,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if ((variant['name'] ?? '')
+                                .toString()
+                                .isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Variant: ${variant['name']}',
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${quantity}x',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                Text(
+                                  _formatRupiah(price),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
+              const Divider(height: 20),
+              _sectionHeader(
+                Icons.location_on_outlined,
+                'Informasi Pengiriman',
+              ),
+              const SizedBox(height: 10),
+              Text(
+                order['shippingAddress']?.toString() ?? '-',
+                style: const TextStyle(fontSize: 13.5, height: 1.4),
+              ),
+
+              const Divider(height: 28),
+              _sectionHeader(Icons.payments_outlined, 'Metode Pembayaran'),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFF15746A)),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  order['paymentMethod']?.toString() ?? '-',
+                  style: const TextStyle(
+                    color: Color(0xFF15746A),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // Ringkasan pembayaran
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5E3D2),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            children: [
+              _summaryRow('Subtotal', _formatRupiah(subtotal)),
+              const SizedBox(height: 10),
+              _summaryRow('Biaya Pengiriman', _formatRupiah(shippingFee)),
+              const SizedBox(height: 10),
+              _summaryRow(
+                'Diskon Voucher',
+                '-${_formatRupiah(discount)}',
+                valueColor: _discountColor,
+              ),
+              const Divider(height: 24),
+              _summaryRow(
+                'Total Pesanan',
+                _formatRupiah(totalPrice),
+                isBold: true,
+                valueColor: _primaryColor,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+        Center(
+          child: Icon(
+            Icons.pets,
+            color: _primaryColor.withOpacity(0.35),
+            size: 26,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _summaryRow(
+    String label,
+    String value, {
+    bool isBold = false,
+    Color? valueColor,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: isBold ? Colors.black87 : Colors.grey.shade600,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+            fontSize: isBold ? 15 : 13.5,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: valueColor ?? Colors.black87,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            fontSize: isBold ? 16 : 13.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
