@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'home_page.dart';
 import 'cart_page.dart';
 import 'orders_page.dart';
+import 'profile_page.dart';
 import 'core/cart_notifier.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -19,7 +20,7 @@ class _MainNavigationState extends State<MainNavigation> {
     HomePage(),
     CartPage(),
     OrdersPage(),
-    Center(child: Text('Profil (segera hadir)')),
+    ProfilePage(),
   ];
 
   @override
