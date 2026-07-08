@@ -235,6 +235,10 @@ class _CartPageState extends State<CartPage> {
 
   String _getImageUrl(String? filename) {
     if (filename == null || filename.isEmpty) return '';
+    // Jika sudah berupa URL lengkap (mis. link Unsplash / CDN), pakai langsung.
+    if (filename.startsWith('http://') || filename.startsWith('https://')) {
+      return filename;
+    }
     final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
     return '$serverUrl/uploads/$filename';
   }
@@ -503,6 +507,10 @@ class _CartPageState extends State<CartPage> {
       appBar: AppBar(
         backgroundColor: _bgColor,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text(
           'Keranjang Saya',
           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
