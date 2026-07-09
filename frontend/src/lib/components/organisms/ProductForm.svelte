@@ -30,7 +30,7 @@
 	let formCategoryId = $state('');
 	let formImage = $state<File | null>(null);
 	let imagePreviewUrl = $state<string | null>(null);
-	let formVariants = $state<{ name: string; price: number; stock: number }[]>([]);
+	let formVariants = $state<{ id?: string; name: string; price: number; stock: number }[]>([]);
 
 	// Initialize form when editingProduct or showForm changes
 	$effect(() => {
@@ -51,7 +51,11 @@
 						URL.revokeObjectURL(imagePreviewUrl);
 					}
 					if (product.imageUrl) {
-						imagePreviewUrl = `${BACKEND_URL}${product.imageUrl}`;
+						if (product.imageUrl.startsWith('http')) {
+							imagePreviewUrl = product.imageUrl;
+						} else {
+							imagePreviewUrl = `${BACKEND_URL}${product.imageUrl}`;
+						}
 					} else {
 						imagePreviewUrl = null;
 					}

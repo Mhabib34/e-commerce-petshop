@@ -3,9 +3,10 @@ import { z } from "zod";
 import { productService } from "./product.service.ts";
 
 const variantSchema = z.object({
+  id: z.string().uuid().optional(),
   name: z.string().min(1),
-  price: z.number().positive(),
-  stock: z.number().int().min(0),
+  price: z.coerce.number().min(0),
+  stock: z.coerce.number().int().min(0),
 });
 
 const createSchema = z.object({

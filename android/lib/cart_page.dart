@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
+import 'core/utils/app_toast.dart';
 import 'checkout_page.dart';
 
 class CartPage extends StatefulWidget {
@@ -112,9 +113,7 @@ class _CartPageState extends State<CartPage> {
         }
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal mengubah kuantitas')),
-        );
+        AppToast.error(context, 'Gagal mengubah kuantitas');
       }
     }
   }
@@ -148,9 +147,7 @@ class _CartPageState extends State<CartPage> {
         _cartItems = originalItems;
       });
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Gagal menghapus produk')));
+        AppToast.error(context, 'Gagal menghapus produk');
       }
     }
   }
@@ -158,9 +155,7 @@ class _CartPageState extends State<CartPage> {
   /// Menghapus semua item yang sedang dicentang (tombol "Hapus" di header).
   Future<void> _deleteSelectedItems() async {
     if (_selectedItemIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih item yang ingin dihapus')),
-      );
+      AppToast.warning(context, 'Pilih item yang ingin dihapus');
       return;
     }
 
@@ -184,26 +179,23 @@ class _CartPageState extends State<CartPage> {
           throw Exception(response.data['message'] ?? 'Gagal menghapus produk');
         }
       }
+      if (mounted) {
+        AppToast.success(context, 'Produk berhasil dihapus dari keranjang');
+      }
     } catch (e) {
       debugPrint("Error deleting selected items: $e");
       setState(() {
         _cartItems = originalItems;
       });
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Gagal menghapus produk')));
+        AppToast.error(context, 'Gagal menghapus produk');
       }
     }
   }
 
   Future<void> _checkout() async {
     if (_selectedItemIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih setidaknya satu produk untuk checkout'),
-        ),
-      );
+      AppToast.warning(context, 'Pilih setidaknya satu produk untuk checkout');
       return;
     }
 
@@ -217,32 +209,40 @@ class _CartPageState extends State<CartPage> {
           'cartItemId': item['id'],
           'id': item['variantId'], // variantId needed for checkout
           'name': '${product['name']} - ${variant['name']}',
-          'price': variant['price'] ?? product['price'],
+          'price': (double.tryParse(product['price']?.toString() ?? '0') ?? 0.0) + (double.tryParse(variant['price']?.toString() ?? '0') ?? 0.0),
           'imageUrl': product['imageUrl'],
           'quantity': item['quantity'],
         });
       }
     }
 
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) =>
             CheckoutPage(checkoutItems: checkoutItems, isDirectCheckout: false),
       ),
     );
+
+    if (mounted) {
+      setState(() {
+        _selectedItemIds.clear();
+      });
+      _fetchCartItems();
+    }
   }
 
-  String _getImageUrl(String? filename) {
-    if (filename == null || filename.isEmpty) return '';
-    // Jika sudah berupa URL lengkap (mis. link Unsplash / CDN), pakai langsung.
-    if (filename.startsWith('http://') || filename.startsWith('https://')) {
-      return filename;
+  String _getImageUrl(String? rawPath) {
+    if (rawPath == null || rawPath.isEmpty) return '';
+    // Kalau backend sudah kirim full URL (http://... atau https://...), pakai apa adanya
+    if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+      return rawPath;
     }
     final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
-    return '$serverUrl/uploads/$filename';
+    // Kalau rawPath sudah diawali '/' (misal "/uploads/nama.png"), jangan tambah "/uploads/" lagi
+    final path = rawPath.startsWith('/') ? rawPath : '/uploads/$rawPath';
+    return '$serverUrl$path';
   }
-
   /// Format angka menjadi "Rp 245.000"
   String _formatRupiah(dynamic value) {
     final parsed = double.tryParse(value.toString()) ?? 0;
@@ -257,10 +257,13 @@ class _CartPageState extends State<CartPage> {
     return 'Rp ${buffer.toString()}';
   }
 
-  /// Harga per item mengacu ke variant.price (sesuai skema CartItem pada API spec)
+  /// Harga per item adalah harga produk + harga varian
   double _itemPrice(dynamic item) {
     final variant = item['variant'] ?? {};
-    return double.tryParse(variant['price'].toString()) ?? 0.0;
+    final product = variant['product'] ?? {};
+    final pPrice = double.tryParse(product['price']?.toString() ?? '0') ?? 0.0;
+    final vPrice = double.tryParse(variant['price']?.toString() ?? '0') ?? 0.0;
+    return pPrice + vPrice;
   }
 
   double _calculateTotal() {

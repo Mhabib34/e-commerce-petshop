@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:toastification/toastification.dart';
 import 'splash_page.dart';
 
 void main() {
@@ -10,13 +11,17 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Let Shop',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFF16453)),
+    // ToastificationWrapper wajib di paling luar supaya AppToast
+    // (lihat core/utils/app_toast.dart) bisa dipanggil dari halaman mana pun.
+    return ToastificationWrapper(
+      child: MaterialApp(
+        title: 'Paw Patrol',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFF16453)),
+        ),
+        home: const SplashPage(),
       ),
-      home: const SplashPage(),
     );
   }
 }

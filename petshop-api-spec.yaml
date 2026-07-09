@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: Let Shop API
-  description: REST API untuk aplikasi e-commerce Let Shop
+  title: Paw Patrol API
+  description: REST API untuk aplikasi e-commerce Paw Patrol
   version: 1.0.0
 
 servers:
@@ -191,7 +191,8 @@ components:
         price:
           type: number
           format: float
-          example: 150000
+          description: "Harga tambahan untuk varian ini. Jika tidak ada tambahan, nilainya 0."
+          example: 10000
         stock:
           type: integer
           example: 20
@@ -269,7 +270,8 @@ components:
             price:
               type: number
               format: float
-              example: 150000
+              description: "Harga tambahan untuk varian ini. Jika tidak ada tambahan, nilainya 0."
+              example: 10000
             stock:
               type: integer
               example: 20
@@ -908,10 +910,11 @@ paths:
                 image:
                   type: string
                   format: binary
+                  description: "File gambar produk. Jika ada file baru yang dikirim, file gambar lama akan dihapus dari server."
                 variants:
                   type: string
-                  description: JSON string array of variants (replace all). Mengirim array kosong `[]` akan menghapus semua varian.
-                  example: '[{"name":"Biru - M","price":160000,"stock":15}]'
+                  description: "JSON string array of variants. Varian yang memiliki 'id' akan diupdate. Varian tanpa 'id' akan dibuat baru. Varian lama yang tidak ada dalam daftar akan dihapus (jika belum pernah dipesan)."
+                  example: '[{"id":"uuid-here","name":"Biru - M","price":160000,"stock":15}, {"name":"Baru - L","price":0,"stock":10}]'
       responses:
         '200':
           description: Produk berhasil diupdate

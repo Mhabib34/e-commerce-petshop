@@ -47,7 +47,7 @@
 						<td class="py-4 px-4">
 							{#if product.imageUrl}
 								<img
-									src={`${BACKEND_URL}${product.imageUrl}`}
+									src={product.imageUrl.startsWith('http') ? product.imageUrl : `${BACKEND_URL}${product.imageUrl}`}
 									alt={product.name}
 									class="w-[52px] h-[52px] object-cover rounded-xl shadow-sm border border-gray-100"
 								/>

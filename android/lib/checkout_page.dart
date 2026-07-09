@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
 import 'core/cart_notifier.dart';
+import 'core/utils/app_toast.dart';
+import 'success_checkout_page.dart';
 
 class _CheckoutColors {
   static const background = Color(0xFFFDF0E6);
@@ -166,9 +168,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     if (newQty < 1) return;
 
     if (newQty > maxStock) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Stok tersisa hanya $maxStock')));
+      AppToast.warning(context, 'Stok tersisa hanya $maxStock');
       return;
     }
 
@@ -179,9 +179,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Future<void> _processCheckout() async {
     if (_addressController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Alamat pengiriman wajib diisi')),
-      );
+      AppToast.warning(context, 'Alamat pengiriman wajib diisi');
       return;
     }
 
@@ -247,14 +245,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
         CartNotifier.instance.refresh();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                response.data['message'] ?? 'Pesanan berhasil dibuat!',
-              ),
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const SuccessCheckoutPage(),
             ),
           );
-          Navigator.popUntil(context, (route) => route.isFirst);
         }
       } else {
         throw Exception(response.data['message'] ?? 'Gagal membuat pesanan');
@@ -270,20 +266,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
       debugPrint('Checkout error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              serverMessage ?? 'Gagal membuat pesanan: ${e.message}',
-            ),
-          ),
+        AppToast.error(
+          context,
+          serverMessage ?? 'Gagal membuat pesanan: ${e.message}',
         );
       }
     } catch (e) {
       debugPrint('Checkout error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membuat pesanan: ${e.toString()}')),
-        );
+        AppToast.error(context, 'Gagal membuat pesanan: ${e.toString()}');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

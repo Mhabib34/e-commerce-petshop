@@ -1,4 +1,4 @@
-# 🛒 Let Shop — E-Commerce App
+# 🛒 Paw Patrol — E-Commerce App
 
 Aplikasi e-commerce full-stack untuk tugas kuliah, terdiri dari Backend API, Web Admin, dan Android Mobile.
 
@@ -142,7 +142,7 @@ cp .env.example .env
 Isi file `.env`:
 
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/letshop"
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/pawpatrol"
 JWT_SECRET="your-super-secret-key"
 PORT=3000
 NODE_ENV=development
@@ -166,8 +166,8 @@ bun prisma db seed
 
 | Role     | Email                | Password     |
 | -------- | -------------------- | ------------ |
-| Admin    | admin@letshop.com    | admin123     |
-| Customer | customer@letshop.com | customer123  |
+| Admin    | admin@pawpatrol.com    | admin123     |
+| Customer | customer@pawpatrol.com | customer123  |
 
 Backend berjalan di: `http://localhost:3000`
 

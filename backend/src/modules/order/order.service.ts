@@ -87,13 +87,13 @@ export const orderService = {
     }
 
     const totalPrice = selectedItems.reduce((sum, item) => {
-      return sum + Number(item.variant.price) * item.quantity;
+      return sum + (Number(item.variant.product.price) + Number(item.variant.price)) * item.quantity;
     }, 0);
 
     const orderItems = selectedItems.map((item) => ({
       variantId: item.variantId,
       quantity: item.quantity,
-      price: Number(item.variant.price),
+      price: Number(item.variant.product.price) + Number(item.variant.price),
     }));
 
     // Transaksi: buat order + kurangi stok + hapus item yang di-checkout dari cart
@@ -157,7 +157,7 @@ export const orderService = {
       );
     }
 
-    const totalPrice = Number(variant.price) * body.quantity;
+    const totalPrice = (Number(variant.product.price) + Number(variant.price)) * body.quantity;
 
     // Transaksi: buat order + kurangi stok
     const order = await prisma.$transaction(async (tx) => {
@@ -179,7 +179,7 @@ export const orderService = {
               {
                 variantId: body.variantId,
                 quantity: body.quantity,
-                price: Number(variant.price),
+                price: Number(variant.product.price) + Number(variant.price),
               },
             ],
           },

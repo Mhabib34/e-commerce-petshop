@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/constants/api_constants.dart';
+import 'core/utils/app_toast.dart';
 import 'register.dart';
 import 'main_navigation.dart';
 
@@ -91,9 +92,7 @@ class _LoginPageState extends State<LoginPage> {
           await prefs.setString('jwt_token', token);
 
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Login successful!')));
+            AppToast.success(context, 'Login berhasil');
 
             Navigator.pushReplacement(
               context,
@@ -102,14 +101,12 @@ class _LoginPageState extends State<LoginPage> {
           }
         }
       } on DioException catch (e) {
-        String errorMessage = 'Failed to login';
+        String errorMessage = 'Gagal login';
         if (e.response != null && e.response?.data != null) {
           errorMessage = e.response?.data['message'] ?? errorMessage;
         }
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(errorMessage)));
+          AppToast.error(context, errorMessage);
         }
       } finally {
         if (mounted) {
