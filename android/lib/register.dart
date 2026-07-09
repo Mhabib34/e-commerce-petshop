@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:dio/dio.dart';
 import 'core/constants/api_constants.dart';
+import 'core/utils/app_toast.dart';
 
 // ---- Palette sesuai desain ----
 class _RegisterColors {
@@ -66,21 +67,17 @@ class _RegisterPageState extends State<RegisterPage> {
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Registration successful!')),
-            );
+            AppToast.success(context, 'Registrasi berhasil!');
             Navigator.pop(context);
           }
         }
       } on DioException catch (e) {
-        String errorMessage = 'Failed to register';
+        String errorMessage = 'Gagal mendaftar';
         if (e.response != null && e.response?.data != null) {
           errorMessage = e.response?.data['message'] ?? errorMessage;
         }
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(errorMessage)));
+          AppToast.error(context, errorMessage);
         }
       } finally {
         if (mounted) {

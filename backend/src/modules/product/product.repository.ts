@@ -58,8 +58,22 @@ export const productRepository = {
         ...(imageUrl !== undefined && { imageUrl }),
         ...(variants !== undefined && {
           variants: {
-            deleteMany: {},
-            create: variants,
+            deleteMany: {
+              id: { notIn: variants.map((v: any) => v.id).filter(Boolean) as string[] },
+            },
+            create: variants.filter((v: any) => !v.id).map((v: any) => ({
+              name: v.name,
+              price: v.price,
+              stock: v.stock,
+            })),
+            update: variants.filter((v: any) => v.id).map((v: any) => ({
+              where: { id: v.id },
+              data: {
+                name: v.name,
+                price: v.price,
+                stock: v.stock,
+              },
+            })),
           },
         }),
       },

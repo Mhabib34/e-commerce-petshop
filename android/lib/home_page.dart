@@ -248,7 +248,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const Text(
-                  'Let Shop',
+                  'Paw Patrol',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,

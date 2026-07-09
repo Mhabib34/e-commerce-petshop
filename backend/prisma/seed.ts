@@ -10,11 +10,11 @@ async function main() {
   // ── Admin ──────────────────────────────
   const adminPassword = await hash("admin123", 10);
   const admin = await prisma.user.upsert({
-    where: { email: "admin@letshop.com" },
+    where: { email: "admin@pawpatrol.com" },
     update: {},
     create: {
-      name: "Admin Let Shop",
-      email: "admin@letshop.com",
+      name: "Admin Paw Patrol",
+      email: "admin@pawpatrol.com",
       password: adminPassword,
       phone: "081200000000",
       role: Role.ADMIN,
@@ -114,8 +114,8 @@ async function main() {
       imageUrl: "https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=400&q=80",
       variants: {
         create: [
-          { name: "Adult, Salmon", price: 85000, stock: 80 },
-          { name: "Kitten, Salmon", price: 80000, stock: 44 },
+          { name: "Adult, Salmon", price: 0, stock: 80 },
+          { name: "Kitten, Salmon", price: 0, stock: 44 },
         ],
       },
     },
@@ -134,7 +134,7 @@ async function main() {
       imageUrl: "https://images.unsplash.com/photo-1576201836106-db1758fd1c97?w=400&q=80",
       variants: {
         create: [
-          { name: "Large, Coral", price: 45000, stock: 5 },
+          { name: "Large, Coral", price: 0, stock: 5 },
         ],
       },
     },
@@ -153,8 +153,8 @@ async function main() {
       imageUrl: "https://images.unsplash.com/photo-1605051934279-d363b922d56a?w=400&q=80",
       variants: {
         create: [
-          { name: "Medium, Teal", price: 120000, stock: 20 },
-          { name: "Large, Teal", price: 130000, stock: 22 },
+          { name: "Medium, Teal", price: 0, stock: 20 },
+          { name: "Large, Teal", price: 10000, stock: 22 },
         ],
       },
     },
@@ -173,7 +173,7 @@ async function main() {
       imageUrl: "https://images.unsplash.com/photo-1629851602715-d3658593a21f?w=400&q=80",
       variants: {
         create: [
-          { name: "60 Caps, All Breed", price: 150000, stock: 18 },
+          { name: "60 Caps, All Breed", price: 0, stock: 18 },
         ],
       },
     },
@@ -206,8 +206,8 @@ async function main() {
       shippingAddress: "Jl. Merdeka No 1, Jakarta",
       createdAt: now,
       items: [
-        { variantId: whiskasVar!.id, quantity: 2, price: whiskasVar!.price },
-        { variantId: vitaminsVar!.id, quantity: 1, price: vitaminsVar!.price },
+        { variantId: whiskasVar!.id, quantity: 2, price: Number(whiskas.price) + Number(whiskasVar!.price) },
+        { variantId: vitaminsVar!.id, quantity: 1, price: Number(vitamins.price) + Number(vitaminsVar!.price) },
       ]
     },
     {
@@ -218,7 +218,7 @@ async function main() {
       shippingAddress: "Jl. Sudirman No 2, Jakarta",
       createdAt: pastDate,
       items: [
-        { variantId: harnessVar!.id, quantity: 10, price: harnessVar!.price },
+        { variantId: harnessVar!.id, quantity: 10, price: Number(harness.price) + Number(harnessVar!.price) },
       ]
     },
     {
@@ -229,7 +229,7 @@ async function main() {
       shippingAddress: "Jl. Thamrin No 3, Jakarta",
       createdAt: pastDate,
       items: [
-        { variantId: boneToyVar!.id, quantity: 1, price: boneToyVar!.price },
+        { variantId: boneToyVar!.id, quantity: 1, price: Number(boneToy.price) + Number(boneToyVar!.price) },
       ]
     },
     {
@@ -240,9 +240,9 @@ async function main() {
       shippingAddress: "Jl. Gatot Subroto No 4, Jakarta",
       createdAt: now,
       items: [
-        { variantId: whiskasVar!.id, quantity: 1, price: whiskasVar!.price },
-        { variantId: vitaminsVar!.id, quantity: 2, price: vitaminsVar!.price },
-        { variantId: harnessVar!.id, quantity: 1, price: harnessVar!.price },
+        { variantId: whiskasVar!.id, quantity: 1, price: Number(whiskas.price) + Number(whiskasVar!.price) },
+        { variantId: vitaminsVar!.id, quantity: 2, price: Number(vitamins.price) + Number(vitaminsVar!.price) },
+        { variantId: harnessVar!.id, quantity: 1, price: Number(harness.price) + Number(harnessVar!.price) },
       ]
     }
   ];

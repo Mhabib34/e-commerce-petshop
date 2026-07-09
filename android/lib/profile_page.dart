@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/constants/api_constants.dart';
+import 'core/utils/app_toast.dart';
 import 'orders_page.dart';
 import 'login.dart';
 
@@ -15,7 +16,6 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
-  static const _accentTeal = Color(0xFF3FBFA0);
 
   final Dio _dio = Dio();
   Map<String, dynamic>? _user;
@@ -64,9 +64,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('$feature segera hadir')));
+    AppToast.info(context, '$feature segera hadir');
   }
 
   Future<void> _logout() async {
@@ -121,7 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Row(
         children: [
           const Text(
-            'Let Shop',
+            'Paw Patrol',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 20,

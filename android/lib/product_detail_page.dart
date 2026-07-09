@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
 import 'core/cart_notifier.dart';
+import 'core/utils/app_toast.dart';
 import 'checkout_page.dart';
 
 class _DetailColors {
@@ -52,18 +53,14 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       final token = await _getToken();
       if (token == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Anda harus login terlebih dahulu')),
-          );
+          AppToast.warning(context, 'Anda harus login terlebih dahulu');
         }
         return;
       }
 
       final variantId = _selectedVariantId;
       if (variantId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Varian produk tidak tersedia')),
-        );
+        AppToast.warning(context, 'Varian produk tidak tersedia');
         return;
       }
 
@@ -78,12 +75,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         // Sinkronkan badge cart di bottom nav
         CartNotifier.instance.refresh();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                response.data['message'] ?? 'Berhasil ditambahkan ke keranjang',
-              ),
-            ),
+          AppToast.success(
+            context,
+            response.data['message'] ?? 'Berhasil ditambahkan ke keranjang',
           );
         }
       } else {
@@ -94,9 +88,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     } catch (e) {
       debugPrint('Error add to cart: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menambahkan ke keranjang')),
-        );
+        AppToast.error(context, 'Gagal menambahkan ke keranjang');
       }
     }
   }
@@ -105,9 +97,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final token = await _getToken();
     if (token == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Anda harus login terlebih dahulu')),
-        );
+        AppToast.warning(context, 'Anda harus login terlebih dahulu');
       }
       return;
     }
@@ -116,17 +106,20 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
     final variantId = _selectedVariantId;
     if (variantId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Varian produk tidak tersedia')),
-      );
+      AppToast.warning(context, 'Varian produk tidak tersedia');
       return;
     }
+
+    final variant = (_product!['variants'] as List?)?.firstWhere(
+      (v) => v['id'].toString() == variantId,
+      orElse: () => null,
+    );
 
     final List<Map<String, dynamic>> checkoutItems = [
       {
         'id': variantId,
-        'name': _product!['name'],
-        'price': _product!['price'],
+        'name': '${_product!['name']}' + (variant != null ? ' - ${variant['name']}' : ''),
+        'price': _getDisplayedPrice(),
         'imageUrl': _product!['imageUrl'],
         'quantity': _quantity,
       },
@@ -145,7 +138,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   void _shareProduct() {
     final name = _product?['name'] ?? 'Produk';
     final price = _formatRupiah(_product?['price']);
-    Share.share('Lihat produk ini di Let Shop: $name - $price');
+    Share.share('Lihat produk ini di Paw Patrol: $name - $price');
   }
 
   String _getImageUrl(String? rawPath) {
@@ -176,6 +169,32 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       if (posFromRight > 1 && posFromRight % 3 == 1) buffer.write('.');
     }
     return 'Rp $buffer';
+  }
+
+  double _getDisplayedPrice() {
+    final productPrice = double.tryParse(_product?['price']?.toString() ?? '0') ?? 0.0;
+    if (_selectedVariantId == null) return productPrice;
+    final variants = _product?['variants'];
+    if (variants != null && variants is List) {
+      final v = variants.firstWhere((element) => element['id'].toString() == _selectedVariantId, orElse: () => null);
+      if (v != null) {
+         return productPrice + (double.tryParse(v['price']?.toString() ?? '0') ?? 0.0);
+      }
+    }
+    return productPrice;
+  }
+
+  int _getDisplayedStock() {
+    final productStock = int.tryParse(_product?['stock']?.toString() ?? '0') ?? 0;
+    if (_selectedVariantId == null) return productStock;
+    final variants = _product?['variants'];
+    if (variants != null && variants is List) {
+      final v = variants.firstWhere((element) => element['id'].toString() == _selectedVariantId, orElse: () => null);
+      if (v != null) {
+         return int.tryParse(v['stock']?.toString() ?? '0') ?? 0;
+      }
+    }
+    return productStock;
   }
 
   @override
@@ -285,13 +304,46 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _formatRupiah(product['price']),
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: _DetailColors.priceColor,
-                            ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                _formatRupiah(_getDisplayedPrice()),
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: _DetailColors.priceColor,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFDF0E6),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: const Color(0xFFF16453).withValues(alpha: 0.3)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _getDisplayedStock() < 10 ? Icons.local_fire_department : Icons.inventory_2_outlined,
+                                      size: 14,
+                                      color: const Color(0xFFF16453),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Sisa ${_getDisplayedStock()}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFF16453),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -463,7 +515,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
           // ---- Bottom bar: Tambah ke Keranjang & Beli Sekarang ----
           Container(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [
@@ -474,7 +526,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
               ],
             ),
-            child: Row(
+            child: SafeArea(
+              top: false,
+              child: Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
@@ -519,6 +573,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
               ],
             ),
+          ),
           ),
         ],
       ),

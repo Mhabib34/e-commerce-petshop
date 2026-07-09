@@ -2,6 +2,8 @@ import { productRepository } from "./product.repository.ts";
 import { categoryRepository } from "../category/category.repository.ts";
 import { NotFoundError } from "../../errors/NotFoundError.ts";
 import type { CreateProductBody, UpdateProductBody, ProductQuery } from "./product.types.ts";
+import { Prisma } from "@prisma/client";
+import { ValidationError } from "../../errors/ValidationError.ts";
 import fs from "fs";
 import path from "path";
 
@@ -49,7 +51,14 @@ export const productService = {
       if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
     }
 
-    return productRepository.update(id, body, imageUrl);
+    try {
+      return await productRepository.update(id, body, imageUrl);
+    } catch (error: any) {
+      if (error?.code === 'P2003') {
+        throw new ValidationError("Gagal menyimpan: Varian produk yang sudah pernah dipesan tidak dapat dihapus. Solusi: Kembalikan varian yang dihapus, dan ubah stoknya menjadi 0.");
+      }
+      throw error;
+    }
   },
 
   async delete(id: string) {

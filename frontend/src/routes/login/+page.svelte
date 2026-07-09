@@ -116,7 +116,7 @@
                         bind:value={email}
                         id="login-email"
                         required
-                        placeholder="admin@letshop.id"
+                        placeholder="admin@pawpatrol.id"
                     />
                 </div>
             </div>
