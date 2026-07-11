@@ -79,7 +79,7 @@ class _SplashPageState extends State<SplashPage> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Let',
+          'Paw',
           style: GoogleFonts.poppins(
             fontSize: 34,
             fontWeight: FontWeight.w700,
@@ -98,7 +98,7 @@ class _SplashPageState extends State<SplashPage> {
         ),
         const SizedBox(width: 8),
         Text(
-          'Shop',
+          'Patrol',
           style: GoogleFonts.poppins(
             fontSize: 34,
             fontWeight: FontWeight.w700,

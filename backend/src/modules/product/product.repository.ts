@@ -11,6 +11,7 @@ export const productRepository = {
         name: { contains: search, mode: "insensitive" as const },
       }),
       ...(categoryId && { categoryId }),
+      deletedAt: null,
     };
 
     const [items, total] = await Promise.all([
@@ -28,8 +29,8 @@ export const productRepository = {
   },
 
   async findById(id: string) {
-    return prisma.product.findUnique({
-      where: { id },
+    return prisma.product.findFirst({
+      where: { id, deletedAt: null },
       include: { category: true, variants: true },
     });
   },
@@ -82,6 +83,9 @@ export const productRepository = {
   },
 
   async delete(id: string) {
-    return prisma.product.delete({ where: { id } });
+    return prisma.product.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
   },
 };
