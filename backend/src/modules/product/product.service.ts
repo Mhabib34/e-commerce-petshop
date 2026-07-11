@@ -45,7 +45,6 @@ export const productService = {
       if (!category) throw new NotFoundError("Category not found");
     }
 
-    // Hapus gambar lama jika ada gambar baru
     if (imageUrl && product.imageUrl) {
       const oldPath = path.resolve("uploads", path.basename(product.imageUrl));
       if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
@@ -64,11 +63,6 @@ export const productService = {
   async delete(id: string) {
     const product = await productRepository.findById(id);
     if (!product) throw new NotFoundError("Product not found");
-
-    if (product.imageUrl) {
-      const imgPath = path.resolve("uploads", path.basename(product.imageUrl));
-      if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
-    }
 
     await productRepository.delete(id);
   },

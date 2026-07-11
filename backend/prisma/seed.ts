@@ -92,6 +92,11 @@ async function main() {
       update: {},
       create: { name: "Kesehatan", slug: "kesehatan" },
     }),
+    prisma.category.upsert({
+      where: { slug: "perawatan" },
+      update: {},
+      create: { name: "Perawatan", slug: "perawatan" },
+    }),
   ]);
   console.log(`✅ Categories: ${categories.map((c) => c.name).join(", ")}`);
 

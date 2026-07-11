@@ -942,7 +942,7 @@ paths:
         - bearerAuth: []
       responses:
         '200':
-          description: Produk berhasil dihapus
+          description: Produk berhasil dihapus (soft delete)
           content:
             application/json:
               schema:
