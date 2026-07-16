@@ -191,10 +191,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
         throw Exception('Token tidak ditemukan, silakan login kembali.');
       }
 
-      // Sesuai enum API: PaymentMethod = [COD, DUMMY]
-      final backendPaymentMethod = _selectedPaymentMethod == 'COD'
-          ? 'COD'
-          : 'DUMMY';
+      // Kirim metode pembayaran apa adanya
+      final backendPaymentMethod = _selectedPaymentMethod;
 
       if (!widget.isDirectCheckout) {
         // POST /orders hanya menerima cartItemIds, tidak ada field quantity.
@@ -418,24 +416,27 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Widget _buildPaymentMethods() {
-    return Row(
-      children: [
-        Expanded(
+    final methods = [
+      {'label': 'COD', 'value': 'COD', 'icon': Icons.payments_outlined},
+      {'label': 'GoPay', 'value': 'GOPAY', 'icon': Icons.account_balance_wallet_outlined},
+      {'label': 'OVO', 'value': 'OVO', 'icon': Icons.account_balance_wallet_outlined},
+      {'label': 'DANA', 'value': 'DANA', 'icon': Icons.account_balance_wallet_outlined},
+      {'label': 'ShopeePay', 'value': 'SHOPEEPAY', 'icon': Icons.account_balance_wallet_outlined},
+    ];
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: methods.map((m) {
+        return SizedBox(
+          width: (MediaQuery.of(context).size.width - 44) / 2, // 2 kolom
           child: _paymentOption(
-            label: 'COD',
-            icon: Icons.payments_outlined,
-            value: 'COD',
+            label: m['label'] as String,
+            value: m['value'] as String,
+            icon: m['icon'] as IconData,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _paymentOption(
-            label: 'E-Wallet',
-            icon: Icons.account_balance_wallet_outlined,
-            value: 'E-Wallet',
-          ),
-        ),
-      ],
+        );
+      }).toList(),
     );
   }
 

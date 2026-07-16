@@ -4,7 +4,7 @@ import { orderService } from "./order.service.ts";
 
 const createSchema = z.object({
   shippingAddress: z.string().min(1),
-  paymentMethod: z.enum(["COD", "DUMMY"]),
+  paymentMethod: z.enum(["COD", "DUMMY", "GOPAY", "OVO", "DANA", "SHOPEEPAY"]),
   cartItemIds: z.array(z.string().uuid()).optional(),
 });
 
@@ -12,7 +12,7 @@ const directCheckoutSchema = z.object({
   variantId: z.string().uuid(),
   quantity: z.number().int().positive(),
   shippingAddress: z.string().min(1),
-  paymentMethod: z.enum(["COD", "DUMMY"]),
+  paymentMethod: z.enum(["COD", "DUMMY", "GOPAY", "OVO", "DANA", "SHOPEEPAY"]),
 });
 
 const updateStatusSchema = z.object({
