@@ -14,6 +14,12 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const updateProfileSchema = z.object({
+  name: z.string().min(1).optional(),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+});
+
 export const authController = {
   async register(req: Request, res: Response, next: NextFunction) {
     try {
@@ -39,6 +45,16 @@ export const authController = {
     try {
       const user = await authService.me(req.user!.userId);
       res.json({ success: true, data: user });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async updateProfile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = updateProfileSchema.parse(req.body);
+      const data = await authService.updateProfile(req.user!.userId, body);
+      res.json({ success: true, message: "Profil berhasil diupdate", data });
     } catch (err) {
       next(err);
     }

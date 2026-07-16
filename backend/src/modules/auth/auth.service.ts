@@ -52,6 +52,7 @@ export const authService = {
         name: user.name,
         email: user.email,
         phone: user.phone,
+        address: user.address,
         role: user.role,
       },
     };
@@ -63,5 +64,13 @@ export const authService = {
       throw new UnauthorizedError("User not found");
     }
     return user;
+  },
+
+  async updateProfile(userId: string, data: { name?: string; phone?: string; address?: string }) {
+    const user = await authRepository.findById(userId);
+    if (!user) {
+      throw new UnauthorizedError("User not found");
+    }
+    return authRepository.updateProfile(userId, data);
   },
 };

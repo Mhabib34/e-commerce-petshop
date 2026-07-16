@@ -17,6 +17,7 @@ export interface AuthResponse {
     name: string;
     email: string;
     phone: string | null;
+    address: string | null;
     role: string;
   };
 }

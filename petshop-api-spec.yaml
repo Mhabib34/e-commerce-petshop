@@ -140,12 +140,29 @@ components:
         phone:
           type: string
           nullable: true
+        address:
+          type: string
+          nullable: true
+          example: "Jl. Jend. Sudirman No. 1"
         role:
           type: string
           enum: [ADMIN, CUSTOMER]
         createdAt:
           type: string
           format: date-time
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Habib Santoso"
+        phone:
+          type: string
+          example: "081234567890"
+        address:
+          type: string
+          example: "Jl. Jend. Sudirman No. 1"
 
     # ── Category ──
     Category:
@@ -334,7 +351,7 @@ components:
 
     PaymentMethod:
       type: string
-      enum: [COD, DUMMY]
+      enum: [COD, DUMMY, GOPAY, OVO, DANA, SHOPEEPAY]
 
     OrderItem:
       type: object
@@ -632,6 +649,37 @@ paths:
                   success:
                     type: boolean
                     example: true
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/profile:
+    put:
+      tags: [Auth]
+      summary: Update profil user yang sedang login
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profil berhasil diupdate
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Profil berhasil diupdate"
                   data:
                     $ref: '#/components/schemas/UserProfile'
         '401':

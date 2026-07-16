@@ -29,6 +29,10 @@ enum OrderStatus {
 enum PaymentMethod {
   COD
   DUMMY
+  GOPAY
+  OVO
+  DANA
+  SHOPEEPAY
 }
 
 // ─────────────────────────────────────────
@@ -41,6 +45,7 @@ model User {
   email     String   @unique
   password  String
   phone     String?
+  address   String?
   role      Role     @default(CUSTOMER)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

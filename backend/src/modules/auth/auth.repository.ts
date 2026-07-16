@@ -9,7 +9,7 @@ export const authRepository = {
   async findById(id: string) {
     return prisma.user.findUnique({
       where: { id },
-      select: { id: true, name: true, email: true, phone: true, role: true },
+      select: { id: true, name: true, email: true, phone: true, address: true, role: true },
     });
   },
 
@@ -21,7 +21,15 @@ export const authRepository = {
         password: data.password,
         phone: data.phone ?? null,
       },
-      select: { id: true, name: true, email: true, phone: true, role: true },
+      select: { id: true, name: true, email: true, phone: true, address: true, role: true },
+    });
+  },
+
+  async updateProfile(id: string, data: { name?: string; phone?: string; address?: string }) {
+    return prisma.user.update({
+      where: { id },
+      data,
+      select: { id: true, name: true, email: true, phone: true, address: true, role: true },
     });
   },
 };
