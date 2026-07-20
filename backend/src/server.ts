@@ -7,7 +7,7 @@ async function bootstrap(): Promise<void> {
     await prisma.$connect();
     console.log("✅ Database connected");
 
-    app.listen(env.PORT, () => {
+    app.listen(env.PORT, "0.0.0.0", () => {
       console.log(`🚀 Server running on port ${env.PORT}`);
     });
   } catch (err) {

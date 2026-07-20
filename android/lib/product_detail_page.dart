@@ -27,7 +27,7 @@ class ProductDetailPage extends StatefulWidget {
 }
 
 class _ProductDetailPageState extends State<ProductDetailPage> {
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   Map<String, dynamic>? _product;
   int _quantity = 1;
   String? _selectedVariantId;

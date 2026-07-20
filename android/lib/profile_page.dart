@@ -17,7 +17,7 @@ class _ProfilePageState extends State<ProfilePage> {
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
 
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   Map<String, dynamic>? _user;
   bool _isLoading = true;
   String _errorMessage = '';
@@ -346,21 +346,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   iconColor: const Color(0xFF15746A),
                   label: 'Alamat Tersimpan',
                   onTap: _showAddressDialog,
-                ),
-                _buildMenuItem(
-                  icon: Icons.settings_outlined,
-                  iconBg: const Color(0xFFF1EBC9),
-                  iconColor: const Color(0xFF8A6D1D),
-                  label: 'Pengaturan',
-                  onTap: () => _showComingSoon('Pengaturan'),
-                ),
-                _buildMenuItem(
-                  icon: Icons.help_outline,
-                  iconBg: const Color(0xFFE7E2DD),
-                  iconColor: Colors.grey.shade700,
-                  label: 'Bantuan',
-                  onTap: () => _showComingSoon('Bantuan'),
-                  showDivider: false,
                 ),
               ],
             ),
