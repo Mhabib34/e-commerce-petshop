@@ -8,6 +8,7 @@
 	import { backOut } from 'svelte/easing';
 	import { untrack } from 'svelte';
 
+	// Menginisialisasi properties/props komponen menggunakan Svelte 5 runes ($props, $bindable)
 	let {
 		showForm = $bindable(false),
 		editingProduct,
@@ -22,7 +23,7 @@
 		isPending: boolean;
 	}>();
 
-	// Local state
+	// State internal lokal untuk menampung field input form produk
 	let formName = $state('');
 	let formDescription = $state('');
 	let formPrice = $state(0);
@@ -32,7 +33,7 @@
 	let imagePreviewUrl = $state<string | null>(null);
 	let formVariants = $state<{ id?: string; name: string; price: number; stock: number }[]>([]);
 
-	// Initialize form when editingProduct or showForm changes
+	// Mengisi data formulir secara otomatis saat modal dibuka atau saat beralih mengedit produk tertentu
 	$effect(() => {
 		const isOpen = showForm;
 		const product = editingProduct;
@@ -40,6 +41,7 @@
 		if (isOpen) {
 			untrack(() => {
 				if (product) {
+					// Memuat data produk yang akan diedit (Update Mode)
 					formName = product.name;
 					//eslint-disable-next-line
 					formDescription = (product as any).description || '';
@@ -48,7 +50,7 @@
 					formCategoryId = product.category?.id ?? '';
 					formImage = null;
 					if (imagePreviewUrl) {
-						URL.revokeObjectURL(imagePreviewUrl);
+						URL.revokeObjectURL(imagePreviewUrl); // Bebaskan memori preview URL lama
 					}
 					if (product.imageUrl) {
 						if (product.imageUrl.startsWith('http')) {
@@ -59,9 +61,10 @@
 					} else {
 						imagePreviewUrl = null;
 					}
+					// Duplikasi dalam bentuk JSON agar manipulasi varian lokal tidak langsung merubah data cache global
 					formVariants = product.variants ? JSON.parse(JSON.stringify(product.variants)) : [];
 				} else {
-					// Reset form for create
+					// Reset formulir untuk pembuatan produk baru (Create Mode)
 					formName = '';
 					formDescription = '';
 					formPrice = 0;
@@ -78,10 +81,12 @@
 		}
 	});
 
+	// Menutup dialog modal form
 	function closeForm() {
 		showForm = false;
 	}
 
+	// Mengatur perubahan berkas gambar produk yang diunggah serta membuat URL preview lokal
 	function handleFileChange(e: Event) {
 		const target = e.target as HTMLInputElement;
 		if (target.files && target.files.length > 0) {
@@ -91,6 +96,7 @@
 		}
 	}
 
+	// Menghapus gambar terpilih dari formulir
 	function removeImage() {
 		formImage = null;
 		if (imagePreviewUrl) {
@@ -99,14 +105,17 @@
 		}
 	}
 
+	// Menambahkan baris kosong varian produk baru
 	function addVariant() {
 		formVariants = [...formVariants, { name: '', price: 0, stock: 0 }];
 	}
 
+	// Menghapus baris varian produk berdasarkan indeksnya
 	function removeVariant(index: number) {
 		formVariants = formVariants.filter((_, i) => i !== index);
 	}
 
+	// Memvalidasi formulir dan mengirim data produk menggunakan FormData
 	function handleSubmit() {
 		if (!formName.trim()) {
 			toast.error('Nama produk wajib diisi');
@@ -117,6 +126,7 @@
 			return;
 		}
 
+		// Mengemas data input menjadi FormData karena menyertakan unggah gambar
 		const fd = new FormData();
 		fd.append('name', formName.trim());
 		fd.append('description', formDescription.trim());
@@ -126,6 +136,7 @@
 		if (formImage) {
 			fd.append('image', formImage);
 		}
+		// Kirim list varian dalam bentuk string JSON
 		fd.append('variants', JSON.stringify(formVariants));
 
 		onSubmit(fd);
@@ -133,20 +144,23 @@
 </script>
 
 {#if showForm}
-	<!-- Backdrop -->
+	<!-- Latar Belakang Gelap / Backdrop Modal dengan Animasi Fade -->
 	<div
 		transition:fade={{ duration: 250 }}
 		class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-40 transition-opacity"
 	></div>
 
-	<!-- Modal -->
+	<!-- Kontainer Modal -->
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+		<!-- Kotak Modal Form dengan Animasi Scale backOut -->
 		<div
 			transition:scale={{ duration: 400, start: 0.9, easing: backOut }}
 			class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
 		>
-			<!-- Header -->
-			<div class="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+			<!-- Header Modal -->
+			<div
+				class="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50"
+			>
 				<h2 class="text-xl font-bold text-gray-800 tracking-tight">
 					{editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
 				</h2>
@@ -158,7 +172,7 @@
 				</button>
 			</div>
 
-			<!-- Body -->
+			<!-- Body Modal / Formulir Input -->
 			<div class="p-8 overflow-y-auto">
 				<form
 					onsubmit={(e) => {
@@ -169,10 +183,14 @@
 					id="product-form"
 				>
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-						<!-- Left Col: Image Upload -->
+						<!-- Kolom Kiri: Unggah Gambar Produk -->
 						<div class="flex flex-col">
-							<label for="prod-image" class="block text-sm font-semibold text-gray-700 mb-3">Foto Produk</label>
-							<div class="relative flex-1 border-2 border-dashed border-[#F4E1D2] hover:border-[#FF6B6B] rounded-[32px] bg-[#FEFDFB] transition-colors flex flex-col items-center justify-center cursor-pointer overflow-hidden min-h-[320px]">
+							<label for="prod-image" class="block text-sm font-semibold text-gray-700 mb-3"
+								>Foto Produk</label
+							>
+							<div
+								class="relative flex-1 border-2 border-dashed border-[#F4E1D2] hover:border-[#FF6B6B] rounded-4xl bg-[#FEFDFB] transition-colors flex flex-col items-center justify-center cursor-pointer overflow-hidden min-h-80"
+							>
 								<input
 									id="prod-image"
 									type="file"
@@ -181,35 +199,54 @@
 									class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
 								/>
 								{#if imagePreviewUrl}
-									<img src={imagePreviewUrl} alt="Preview" class="absolute inset-0 w-full h-full object-cover z-10 pointer-events-none" />
+									<img
+										src={imagePreviewUrl}
+										alt="Preview"
+										class="absolute inset-0 w-full h-full object-cover z-10 pointer-events-none"
+									/>
 									<button
 										type="button"
-										onclick={(e) => { e.stopPropagation(); removeImage(); }}
+										onclick={(e) => {
+											e.stopPropagation();
+											removeImage();
+										}}
 										class="absolute top-4 right-4 z-30 w-10 h-10 rounded-full bg-white/90 text-red-500 flex items-center justify-center shadow-md hover:bg-red-500 hover:text-white transition-colors cursor-pointer"
 									>
 										<Trash2 size={18} />
 									</button>
 								{:else if formImage}
-									<div class="text-sm font-bold text-gray-800 z-10 pointer-events-none">{formImage.name}</div>
+									<div class="text-sm font-bold text-gray-800 z-10 pointer-events-none">
+										{formImage.name}
+									</div>
 								{:else}
-									<div class="w-16 h-16 rounded-full bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center mb-4 z-10 pointer-events-none">
+									<div
+										class="w-16 h-16 rounded-full bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center mb-4 z-10 pointer-events-none"
+									>
 										<CloudUpload size={32} />
 									</div>
-									<span class="text-base font-bold text-[#DC2626] z-10 pointer-events-none">Klik atau Seret Foto</span>
-									<span class="text-xs text-gray-500 font-medium mt-1 z-10 pointer-events-none">Maksimal 5MB, format JPG atau PNG</span>
+									<span class="text-base font-bold text-[#DC2626] z-10 pointer-events-none"
+										>Klik atau Seret Foto</span
+									>
+									<span class="text-xs text-gray-500 font-medium mt-1 z-10 pointer-events-none"
+										>Maksimal 5MB, format JPG atau PNG</span
+									>
 								{/if}
-								
+
 								<!-- Paw Watermark -->
-								<div class="absolute -bottom-10 -right-10 text-[#F4E1D2] opacity-40 z-0 pointer-events-none">
+								<div
+									class="absolute -bottom-10 -right-10 text-[#F4E1D2] opacity-40 z-0 pointer-events-none"
+								>
 									<PawPrint size={180} />
 								</div>
 							</div>
 						</div>
 
-						<!-- Right Col: Form Fields -->
+						<!-- Kolom Kanan: Field Teks & Angka -->
 						<div class="flex flex-col gap-5">
 							<div>
-								<label for="prod-name" class="block text-sm font-semibold text-gray-700 mb-2">Nama Produk</label>
+								<label for="prod-name" class="block text-sm font-semibold text-gray-700 mb-2"
+									>Nama Produk</label
+								>
 								<input
 									id="prod-name"
 									type="text"
@@ -219,7 +256,9 @@
 								/>
 							</div>
 							<div>
-								<label for="prod-category" class="block text-sm font-semibold text-gray-700 mb-2">Kategori</label>
+								<label for="prod-category" class="block text-sm font-semibold text-gray-700 mb-2"
+									>Kategori</label
+								>
 								<div class="relative">
 									<select
 										id="prod-category"
@@ -235,7 +274,9 @@
 							</div>
 							<div class="grid grid-cols-2 gap-4">
 								<div>
-									<label for="prod-price" class="block text-sm font-semibold text-gray-700 mb-2">Harga (Rp)</label>
+									<label for="prod-price" class="block text-sm font-semibold text-gray-700 mb-2"
+										>Harga (Rp)</label
+									>
 									<input
 										id="prod-price"
 										type="number"
@@ -244,7 +285,9 @@
 									/>
 								</div>
 								<div>
-									<label for="prod-stock" class="block text-sm font-semibold text-gray-700 mb-2">Stok</label>
+									<label for="prod-stock" class="block text-sm font-semibold text-gray-700 mb-2"
+										>Stok</label
+									>
 									<input
 										id="prod-stock"
 										type="number"
@@ -254,19 +297,20 @@
 								</div>
 							</div>
 							<div>
-								<label for="prod-desc" class="block text-sm font-semibold text-gray-700 mb-2">Deskripsi</label>
+								<label for="prod-desc" class="block text-sm font-semibold text-gray-700 mb-2"
+									>Deskripsi</label
+								>
 								<textarea
 									id="prod-desc"
 									bind:value={formDescription}
 									rows={3}
 									class="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B6B]/20 focus:border-[#FF6B6B] transition-all resize-none shadow-sm"
-									placeholder="Jelaskan detail produk Anda..."
-								></textarea>
+									placeholder="Jelaskan detail produk Anda..."></textarea>
 							</div>
 						</div>
 					</div>
 
-					<!-- Variants Section -->
+					<!-- Bagian Pilihan Varian Produk (Optional) -->
 					<div class="pt-6 border-t border-gray-100">
 						<div class="flex items-center justify-between mb-4">
 							<div class="flex items-center gap-2 text-gray-700 font-bold">
@@ -290,7 +334,7 @@
 									<div class="w-24">Stok</div>
 									<div class="w-8"></div>
 								</div>
-								
+
 								{#each formVariants as variant, i (i)}
 									<div class="flex gap-3 items-center">
 										<div class="flex-1">
@@ -332,8 +376,10 @@
 				</form>
 			</div>
 
-			<!-- Footer -->
-			<div class="px-8 py-5 border-t border-gray-100 bg-[#FDF8F5] flex justify-center gap-4 rounded-b-3xl">
+			<!-- Footer Modal / Tombol Batal & Simpan -->
+			<div
+				class="px-8 py-5 border-t border-gray-100 bg-[#FDF8F5] flex justify-center gap-4 rounded-b-3xl"
+			>
 				<button
 					type="button"
 					onclick={closeForm}
@@ -347,11 +393,7 @@
 					disabled={isPending}
 					class="w-48 bg-[#FF6B6B] hover:bg-[#FF5252] shadow-md shadow-[#FF6B6B]/20 text-white py-2.5 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 				>
-					{isPending
-						? 'Menyimpan...'
-						: editingProduct
-							? 'Simpan Perubahan'
-							: 'Simpan Produk'}
+					{isPending ? 'Menyimpan...' : editingProduct ? 'Simpan Perubahan' : 'Simpan Produk'}
 				</button>
 			</div>
 		</div>

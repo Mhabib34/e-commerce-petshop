@@ -6,6 +6,7 @@
 	import { formatRupiah, formatDate, getInitials } from '$lib/utils/formatters';
 	import { PUBLIC_APP_NAME } from '$env/static/public';
 
+	// Menginisialisasi properties/props komponen menggunakan runes Svelte 5 ($props, $bindable)
 	let {
 		isOpen = $bindable(false),
 		order,
@@ -18,24 +19,29 @@
 		isUpdating?: boolean;
 	} = $props();
 
+	// State internal lokal status order terpilih di dropdown
 	let selectedStatus = $state<OrderStatus | ''>('');
 
+	// Menyelaraskan status dropdown secara reaktif ketika data order berubah
 	$effect(() => {
 		if (order) {
 			selectedStatus = order.status;
 		}
 	});
 
+	// Menutup slideover
 	function handleClose() {
 		isOpen = false;
 	}
 
+	// Mencetak resi belanja (print receipt) dalam tab baru menggunakan fungsi window.print
 	function printReceipt() {
 		if (!order) return;
-		
+
 		const printWindow = window.open('', '_blank');
 		if (!printWindow) return;
 
+		// Menulis kerangka HTML resi POS
 		const html = `
 			<html>
 				<head>
@@ -74,13 +80,17 @@
 							</tr>
 						</thead>
 						<tbody>
-							${order.items.map(item => `
+							${order.items
+								.map(
+									(item) => `
 								<tr>
 									<td>${item.variant.product.name} - ${item.variant.name}</td>
 									<td>x${item.quantity}</td>
 									<td style="text-align: right">${formatRupiah(item.price)}</td>
 								</tr>
-							`).join('')}
+							`
+								)
+								.join('')}
 						</tbody>
 					</table>
 					<div class="total">
@@ -95,6 +105,7 @@
 		printWindow.document.write(html);
 		printWindow.document.close();
 		printWindow.focus();
+		// Tunggu rendering selesai lalu panggil dialog print bawaan browser
 		setTimeout(() => {
 			printWindow.print();
 			printWindow.close();
@@ -115,7 +126,7 @@
 	<!-- Slide-over panel -->
 	<div
 		transition:fly={{ x: '100%', duration: 400, easing: quintOut }}
-		class="fixed inset-y-0 right-0 z-50 w-full max-w-[480px] bg-white shadow-2xl flex flex-col border-l border-gray-100"
+		class="fixed inset-y-0 right-0 z-50 w-full max-w-120 bg-white shadow-2xl flex flex-col border-l border-gray-100"
 	>
 		<!-- Header -->
 		<div
@@ -293,18 +304,18 @@
 			<div class="pt-2">
 				<h3 class="font-bold text-gray-800 text-sm mb-4">Riwayat Pesanan</h3>
 				<div
-					class="relative pl-4 space-y-6 before:absolute before:inset-y-0 before:left-[5px] before:w-px before:bg-[#F4E1D2]"
+					class="relative pl-4 space-y-6 before:absolute before:inset-y-0 before:left-1.25 before:w-px before:bg-[#F4E1D2]"
 				>
 					<div class="relative">
 						<div
-							class="absolute left-[-17px] top-1 w-3 h-3 rounded-full bg-[#059669] ring-4 ring-[#E6F4EA]"
+							class="absolute -left-4.25 top-1 w-3 h-3 rounded-full bg-[#059669] ring-4 ring-[#E6F4EA]"
 						></div>
 						<p class="text-sm font-bold text-gray-800">Pesanan Diproses</p>
 						<p class="text-xs text-gray-500 mt-0.5">{formatDate(order.createdAt)} • Oleh Admin</p>
 					</div>
 					<div class="relative">
 						<div
-							class="absolute left-[-17px] top-1 w-3 h-3 rounded-full bg-[#D1D5DB] ring-4 ring-white"
+							class="absolute -left-4.25 top-1 w-3 h-3 rounded-full bg-[#D1D5DB] ring-4 ring-white"
 						></div>
 						<p class="text-sm font-bold text-gray-800">Pembayaran Diterima</p>
 						<p class="text-xs text-gray-500 mt-0.5">{formatDate(order.createdAt)}</p>

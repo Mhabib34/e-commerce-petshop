@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { productService } from "./product.service.ts";
 
+// Skema validasi untuk varian produk (ukuran, rasa, kemasan dll)
 const variantSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().min(1),
@@ -9,12 +10,14 @@ const variantSchema = z.object({
   stock: z.coerce.number().int().min(0),
 });
 
+// Skema validasi untuk membuat produk baru
 const createSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1, "Nama produk wajib diisi"),
   description: z.string().optional(),
-  price: z.coerce.number().positive(),
+  price: z.coerce.number().positive("Harga harus lebih besar dari 0"),
   stock: z.coerce.number().int().min(0),
   categoryId: z.string().uuid(),
+  // Preprocess: Karena data varian dikirim via FormData, ubah string JSON menjadi array object
   variants: z
     .preprocess(
       (val) => (typeof val === "string" ? JSON.parse(val) : val),
@@ -23,6 +26,7 @@ const createSchema = z.object({
     .optional(),
 });
 
+// Skema validasi untuk memperbarui produk
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().optional(),
@@ -38,6 +42,7 @@ const updateSchema = z.object({
 });
 
 export const productController = {
+  // Menampilkan list produk dengan filter pencarian, kategori, dan paginasi
   async getAll(req: Request, res: Response, next: NextFunction) {
     try {
       const { search, categoryId, page, limit } = req.query as Record<string, string>;
@@ -53,6 +58,7 @@ export const productController = {
     }
   },
 
+  // Mengambil detail produk tunggal berdasarkan ID
   async getById(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params["id"] as string;
@@ -63,9 +69,11 @@ export const productController = {
     }
   },
 
+  // Menangani pembuatan produk baru beserta variannya
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const body = createSchema.parse(req.body);
+      // Simpan path relatif file gambar yang diunggah jika ada
       const imageUrl = req.file
         ? `/uploads/${req.file.filename}`
         : undefined;
@@ -76,6 +84,7 @@ export const productController = {
     }
   },
 
+  // Menangani pembaruan data produk beserta variannya
   async update(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params["id"] as string;
@@ -90,6 +99,7 @@ export const productController = {
     }
   },
 
+  // Menangani penghapusan produk
   async delete(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params["id"] as string;

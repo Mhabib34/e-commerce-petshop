@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+/// [SuccessCheckoutPage] adalah halaman konfirmasi yang ditampilkan setelah pengguna
+/// berhasil memproses pesanan belanjaannya. Halaman ini menggunakan animasi transisi skala (ScaleTransition)
+/// dengan kurva membal (Curves.elasticOut) untuk memunculkan ikon sukses.
 class SuccessCheckoutPage extends StatefulWidget {
   const SuccessCheckoutPage({Key? key}) : super(key: key);
 
@@ -9,25 +12,31 @@ class SuccessCheckoutPage extends StatefulWidget {
 
 class _SuccessCheckoutPageState extends State<SuccessCheckoutPage>
     with SingleTickerProviderStateMixin {
+  // Controller animasi untuk mengatur durasi dan siklus transisi ikon
   late AnimationController _controller;
+  // Animasi skala untuk efek melenting (bounce) ikon jejak hewan
   late Animation<double> _scaleAnimation;
 
   @override
   void initState() {
     super.initState();
+    // 1. Inisialisasi AnimationController dengan durasi 600 milidetik
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
+    // 2. Terapkan kurva membal (elasticOut) agar muncul efek pop up melenting pada ikon
     _scaleAnimation = CurvedAnimation(
       parent: _controller,
       curve: Curves.elasticOut,
     );
+    // 3. Mulai jalankan animasi maju ke depan
     _controller.forward();
   }
 
   @override
   void dispose() {
+    // Membebaskan controller animasi dari memori agar tidak terjadi memory leak
     _controller.dispose();
     super.dispose();
   }
@@ -35,7 +44,7 @@ class _SuccessCheckoutPageState extends State<SuccessCheckoutPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF16453),
+      backgroundColor: const Color(0xFFF16453), // Background solid oranye khas Paw Patrol
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -43,6 +52,7 @@ class _SuccessCheckoutPageState extends State<SuccessCheckoutPage>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                // Ikon Jejak Hewan dengan Animasi Skala elasticOut
                 ScaleTransition(
                   scale: _scaleAnimation,
                   child: Container(
@@ -62,6 +72,8 @@ class _SuccessCheckoutPageState extends State<SuccessCheckoutPage>
                   ),
                 ),
                 const SizedBox(height: 32),
+                
+                // Teks Ucapan Sukses
                 const Text(
                   'Pesanan Berhasil!',
                   style: TextStyle(
@@ -82,10 +94,13 @@ class _SuccessCheckoutPageState extends State<SuccessCheckoutPage>
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 48),
+                
+                // Tombol untuk kembali ke beranda utama
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () {
+                      // Hapus tumpukan navigasi di atasnya dan kembali ke rute paling pertama (MainNavigation)
                       Navigator.popUntil(context, (route) => route.isFirst);
                     },
                     style: ElevatedButton.styleFrom(

@@ -1,65 +1,72 @@
 <script lang="ts">
-	import { useCategories } from "$lib/queries/category";
-	import { useCreateCategory, useUpdateCategory, useDeleteCategory } from "$lib/mutations/category";
-	import type { Category } from "$lib/types/category.type";
+	import { useCategories } from '$lib/queries/category';
+	import { useCreateCategory, useUpdateCategory, useDeleteCategory } from '$lib/mutations/category';
+	import type { Category } from '$lib/types/category.type';
 	import { toast } from 'svelte-sonner';
-	import { Search, Plus } from "lucide-svelte";
+	import { Search, Plus } from 'lucide-svelte';
 	import { PUBLIC_APP_NAME } from '$env/static/public';
-	
-	// Components
-	import CategoryGrid from "$lib/components/organisms/CategoryGrid.svelte";
-	import CategoryForm from "$lib/components/organisms/CategoryForm.svelte";
 
+	// Impors Komponen Presentasional
+	import CategoryGrid from '$lib/components/organisms/CategoryGrid.svelte';
+	import CategoryForm from '$lib/components/organisms/CategoryForm.svelte';
+
+	// Inisialisasi API queries & mutations
 	const categoriesQuery = useCategories();
 	const createMutation = useCreateCategory();
 	const updateMutation = useUpdateCategory();
 	const deleteMutation = useDeleteCategory();
 
-	// Form state
+	// State internal lokal halaman
 	let showForm = $state(false);
 	let editingCategory = $state<{ id: string; name: string } | null>(null);
-	let searchQuery = $state("");
+	let searchQuery = $state('');
 
+	// Membuka modal tambah kategori baru
 	function openCreateForm() {
 		editingCategory = null;
 		showForm = true;
 	}
 
+	// Membuka modal edit kategori terpilih
 	function startEdit(cat: Category) {
 		editingCategory = { id: cat.id, name: cat.name };
 		showForm = true;
 	}
 
+	// Memproses pembuatan atau pembaruan kategori saat form disubmit
 	function handleSubmit(name: string) {
 		if (editingCategory) {
+			// Update mode
 			updateMutation.mutate(
 				{ id: editingCategory.id, name },
 				{
 					onSuccess: () => {
-						toast.success("Kategori berhasil diupdate");
+						toast.success('Kategori berhasil diupdate');
 						showForm = false;
 					},
 					onError: (err: Error & { response?: { data?: { message?: string } } }) => {
-						toast.error(err?.response?.data?.message || "Gagal mengupdate kategori");
+						toast.error(err?.response?.data?.message || 'Gagal mengupdate kategori');
 					}
 				}
 			);
 		} else {
+			// Create mode
 			createMutation.mutate(
 				{ name },
 				{
 					onSuccess: () => {
-						toast.success("Kategori berhasil ditambahkan");
+						toast.success('Kategori berhasil ditambahkan');
 						showForm = false;
 					},
 					onError: (err: Error & { response?: { data?: { message?: string } } }) => {
-						toast.error(err?.response?.data?.message || "Gagal menambahkan kategori");
+						toast.error(err?.response?.data?.message || 'Gagal menambahkan kategori');
 					}
 				}
 			);
 		}
 	}
 
+	// Menampilkan dialog popup konfirmasi penghapusan kategori
 	function handleDelete(id: string) {
 		toast('Konfirmasi Hapus', {
 			description: 'Yakin ingin menghapus kategori ini?',
@@ -69,10 +76,10 @@
 				onClick: () => {
 					deleteMutation.mutate(id, {
 						onSuccess: () => {
-							toast.success("Kategori berhasil dihapus");
+							toast.success('Kategori berhasil dihapus');
 						},
 						onError: (err: Error & { response?: { data?: { message?: string } } }) => {
-							toast.error(err?.response?.data?.message || "Gagal menghapus kategori");
+							toast.error(err?.response?.data?.message || 'Gagal menghapus kategori');
 						}
 					});
 				}
@@ -84,9 +91,11 @@
 		});
 	}
 
+	// Mengambil list data kategori secara reaktif
 	let categories = $derived<Category[]>(categoriesQuery.data?.data ?? []);
+	// Memfilter daftar kategori berdasarkan search query lokal
 	let filteredCategories = $derived(
-		categories.filter(c => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
+		categories.filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
 	);
 </script>
 
@@ -121,7 +130,7 @@
 		</div>
 	</div>
 
-	<CategoryGrid 
+	<CategoryGrid
 		categories={filteredCategories}
 		isLoading={categoriesQuery.isLoading}
 		onEdit={startEdit}
@@ -129,7 +138,7 @@
 		onCreate={openCreateForm}
 	/>
 
-	<CategoryForm 
+	<CategoryForm
 		bind:showForm
 		{editingCategory}
 		onSubmit={handleSubmit}

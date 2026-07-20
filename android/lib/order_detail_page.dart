@@ -4,6 +4,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
 
+/// Halaman Detail Pesanan (OrderDetailPage) untuk menampilkan rincian dari suatu transaksi belanja tertentu.
+/// Halaman ini menampilkan:
+/// - Status transaksi saat ini (Pending, Diproses, Selesai) secara visual menonjol.
+/// - Rincian daftar item produk beserta varian, kuantitas, dan harga masing-masing.
+/// - Informasi alamat pengiriman dan metode pembayaran yang dipilih.
+/// - Ringkasan biaya lengkap (Subtotal produk, Biaya Pengiriman, Diskon Voucher, dan Total Bayar).
 class OrderDetailPage extends StatefulWidget {
   final String orderId;
 
@@ -14,26 +20,29 @@ class OrderDetailPage extends StatefulWidget {
 }
 
 class _OrderDetailPageState extends State<OrderDetailPage> {
+  // Palet warna khusus halaman Detail Pesanan
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
   static const _discountColor = Color(0xFF1F8A5E);
 
   final Dio _dio = ApiConstants.getDio();
-  Map<String, dynamic>? _order;
+  Map<String, dynamic>? _order; // Menyimpan objek data detail transaksi dari server
   bool _isLoading = true;
   String _errorMessage = '';
 
   @override
   void initState() {
     super.initState();
-    _fetchOrderDetail();
+    _fetchOrderDetail(); // Muat data detail pesanan saat halaman diinisialisasi
   }
 
+  /// Mengambil token JWT dari SharedPreferences.
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('jwt_token');
   }
 
+  /// Memuat detail rincian transaksi berdasarkan ID pesanan dari API.
   Future<void> _fetchOrderDetail() async {
     setState(() {
       _isLoading = true;
@@ -66,18 +75,18 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
   }
 
+  /// Mendapatkan URL lengkap gambar produk dari backend.
   String _getImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.isEmpty) return '';
-    // Kalau backend sudah kirim full URL (http://... atau https://...), pakai apa adanya
     if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
       return rawPath;
     }
     final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
-    // Kalau rawPath sudah diawali '/' (misal "/uploads/nama.png"), jangan tambah "/uploads/" lagi
     final path = rawPath.startsWith('/') ? rawPath : '/uploads/$rawPath';
     return '$serverUrl$path';
   }
 
+  /// Memformat nominal angka ke format Rupiah.
   String _formatRupiah(dynamic value) {
     final parsed = double.tryParse(value.toString()) ?? 0;
     final intValue = parsed.round();
@@ -91,6 +100,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return 'Rp ${buffer.toString()}';
   }
 
+  /// Menentukan warna visual untuk lencana status pemesanan.
   Map<String, Color> _statusColors(String status) {
     switch (status) {
       case 'PENDING':
@@ -104,6 +114,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
   }
 
+  /// Menghitung akumulasi subtotal harga produk (Harga Produk * Kuantitas) secara lokal.
   double _subtotal(List items) {
     double total = 0;
     for (final item in items) {
@@ -141,6 +152,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     );
   }
 
+  /// Membuat header bagian informasi detail pesanan (Title section) dengan ikon.
   Widget _sectionHeader(IconData icon, String label) {
     return Row(
       children: [
@@ -154,12 +166,15 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     );
   }
 
+  /// Menggambar visual rincian pesanan.
   Widget _buildContent() {
     final order = _order!;
     final status = order['status']?.toString() ?? '';
     final colors = _statusColors(status);
     final items = (order['items'] as List?) ?? [];
     final subtotal = _subtotal(items);
+    
+    // API backend belum menyertakan ongkir & diskon secara dinamis, set default terlebih dahulu
     const shippingFee = 0.0;
     const discount = 0.0;
     final totalPrice = order['totalPrice'];
@@ -167,7 +182,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        // Status pill besar, di tengah
+        // Status pill besar yang menonjol di bagian paling atas halaman
         Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
@@ -188,7 +203,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         ),
         const SizedBox(height: 20),
 
-        // Card utama: Daftar Produk, Informasi Pengiriman, Metode Pembayaran
+        // Card utama berisi: Daftar Produk, Informasi Alamat Pengiriman, dan Metode Pembayaran
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -198,6 +213,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 1. Daftar Produk
               _sectionHeader(Icons.shopping_bag_outlined, 'Daftar Produk'),
               const SizedBox(height: 14),
               ...items.map((item) {
@@ -212,6 +228,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Gambar kecil produk
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
@@ -245,6 +262,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         ),
                       ),
                       const SizedBox(width: 12),
+                      
+                      // Teks Detail Tipe, Harga, dan Kuantitas Produk
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,9 +318,11 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               }),
 
               const Divider(height: 20),
+              
+              // 2. Alamat Pengiriman
               _sectionHeader(
                 Icons.location_on_outlined,
-                'Informasi Pengiriman',
+                'Alamat Pengiriman',
               ),
               const SizedBox(height: 10),
               Text(
@@ -310,6 +331,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               ),
 
               const Divider(height: 28),
+              
+              // 3. Metode Pembayaran
               _sectionHeader(Icons.payments_outlined, 'Metode Pembayaran'),
               const SizedBox(height: 10),
               Container(
@@ -336,7 +359,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
         const SizedBox(height: 16),
 
-        // Ringkasan pembayaran
+        // Panel Bawah berisi ringkasan total pembayaran
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -377,6 +400,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     );
   }
 
+  /// Membuat baris teks ringkasan rincian nominal pembayaran.
   Widget _summaryRow(
     String label,
     String value, {

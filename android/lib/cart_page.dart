@@ -6,6 +6,12 @@ import 'core/constants/api_constants.dart';
 import 'core/utils/app_toast.dart';
 import 'checkout_page.dart';
 
+/// Halaman Keranjang Belanja (CartPage) untuk menampilkan produk-produk yang telah dimasukkan ke keranjang.
+/// Halaman ini mendukung:
+/// - Mengatur kuantitas item (tambah/kurang) dengan pembaruan UI optimis (Optimistic UI Update).
+/// - Memilih produk tertentu yang ingin di-checkout menggunakan checkbox bundar.
+/// - Menghapus item dari keranjang secara satuan atau sekaligus yang dicentang.
+/// - Kalkulasi dinamis total harga berdasarkan item terpilih.
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
 
@@ -14,28 +20,32 @@ class CartPage extends StatefulWidget {
 }
 
 class _CartPageState extends State<CartPage> {
+  // Palet warna khusus halaman Keranjang Belanja
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
   static const _stepperBgColor = Color(0xFFF3E4D2);
 
   final Dio _dio = ApiConstants.getDio();
-  List<dynamic> _cartItems = [];
+  List<dynamic> _cartItems = []; // Menyimpan list data item keranjang dari API
   bool _isLoading = true;
   String _errorMessage = '';
-  Set<String> _selectedItemIds =
-      {}; // Menyimpan ID cart item yang dipilih untuk checkout
+  
+  // Set untuk menampung ID item keranjang belanja yang sedang dipilih (dicentang) untuk checkout
+  Set<String> _selectedItemIds = {}; 
 
   @override
   void initState() {
     super.initState();
-    _fetchCartItems();
+    _fetchCartItems(); // Muat data keranjang saat halaman dibuka
   }
 
+  /// Mengambil token JWT dari SharedPreferences.
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('jwt_token');
   }
 
+  /// Memuat data item keranjang belanja dari server API.
   Future<void> _fetchCartItems() async {
     setState(() {
       _isLoading = true;
@@ -52,6 +62,7 @@ class _CartPageState extends State<CartPage> {
       if (response.statusCode == 200 && response.data['success'] == true) {
         setState(() {
           final data = response.data['data'];
+          // Backend mengirimkan struktur data yang bervariasi, sesuaikan ekstraksi list itemnya
           if (data is List) {
             _cartItems = data;
           } else if (data is Map) {
@@ -74,6 +85,10 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
+  /// Memperbarui jumlah kuantitas produk terpilih.
+  /// Menerapkan pola **Optimistic UI Update** untuk memberikan pengalaman responsif:
+  /// Angka kuantitas di UI langsung diubah, baru kemudian mengirim request ke server.
+  /// Jika server gagal memproses, UI akan dikembalikan ke angka semula.
   Future<void> _updateQuantity(
     String cartItemId,
     int currentQuantity,
@@ -82,7 +97,7 @@ class _CartPageState extends State<CartPage> {
     final newQuantity = currentQuantity + change;
     if (newQuantity < 1) return;
 
-    // Optimistic UI Update (langsung ganti angka di layar tanpa loading)
+    // 1. Pembaruan UI Optimis (Langsung ganti nilai di layar sebelum request selesai)
     setState(() {
       final index = _cartItems.indexWhere((item) => item['id'] == cartItemId);
       if (index != -1) {
@@ -99,13 +114,13 @@ class _CartPageState extends State<CartPage> {
       );
 
       if (response.statusCode == 200 && response.data['success'] == true) {
-        // Berhasil, tidak perlu fetchCartItems ulang supaya tidak berkedip
+        // Pembaruan berhasil di backend, tidak perlu refresh list agar UI tidak berkedip
       } else {
         throw Exception(response.data['message'] ?? 'Gagal mengubah kuantitas');
       }
     } catch (e) {
       debugPrint("Error updating quantity: $e");
-      // Jika gagal di server, kembalikan angkanya ke awal
+      // 2. Kembalikan ke nilai semula jika request ke backend gagal
       setState(() {
         final index = _cartItems.indexWhere((item) => item['id'] == cartItemId);
         if (index != -1) {
@@ -118,11 +133,13 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
+  /// Menghapus satu item tertentu dari keranjang belanja.
+  /// Menerapkan pola **Optimistic UI Update**.
   Future<void> _deleteItem(String cartItemId) async {
-    // Simpan data lama untuk dikembalikan kalau gagal
+    // Simpan salinan list item keranjang asli untuk cadangan jika proses gagal
     final originalItems = List.from(_cartItems);
 
-    // Optimistic UI Update (langsung hapus dari layar)
+    // 1. Pembaruan UI Optimis (Langsung hapus item dari list dan daftar centang)
     setState(() {
       _cartItems.removeWhere((item) => item['id'] == cartItemId);
       _selectedItemIds.remove(cartItemId);
@@ -136,13 +153,13 @@ class _CartPageState extends State<CartPage> {
       );
 
       if (response.statusCode == 200 && response.data['success'] == true) {
-        // Berhasil dihapus, tidak perlu refresh ulang
+        // Berhasil dihapus dari server
       } else {
         throw Exception(response.data['message'] ?? 'Gagal menghapus produk');
       }
     } catch (e) {
       debugPrint("Error deleting item: $e");
-      // Jika gagal, kembalikan produknya
+      // 2. Kembalikan item yang dihapus jika request ke server gagal
       setState(() {
         _cartItems = originalItems;
       });
@@ -152,7 +169,7 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
-  /// Menghapus semua item yang sedang dicentang (tombol "Hapus" di header).
+  /// Menghapus semua item keranjang yang sedang diberi centang secara massal.
   Future<void> _deleteSelectedItems() async {
     if (_selectedItemIds.isEmpty) {
       AppToast.warning(context, 'Pilih item yang ingin dihapus');
@@ -162,7 +179,7 @@ class _CartPageState extends State<CartPage> {
     final idsToDelete = List<String>.from(_selectedItemIds);
     final originalItems = List.from(_cartItems);
 
-    // Optimistic UI Update
+    // 1. Pembaruan UI Optimis
     setState(() {
       _cartItems.removeWhere((item) => idsToDelete.contains(item['id']));
       _selectedItemIds.clear();
@@ -170,6 +187,7 @@ class _CartPageState extends State<CartPage> {
 
     try {
       final token = await _getToken();
+      // Melakukan perulangan penghapusan untuk setiap ID terpilih di API
       for (final id in idsToDelete) {
         final response = await _dio.delete(
           '${ApiConstants.baseUrl}/cart/$id',
@@ -184,6 +202,7 @@ class _CartPageState extends State<CartPage> {
       }
     } catch (e) {
       debugPrint("Error deleting selected items: $e");
+      // 2. Kembalikan ke state awal jika ada error
       setState(() {
         _cartItems = originalItems;
       });
@@ -193,6 +212,7 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
+  /// Mengarahkan pengguna menuju halaman Checkout dengan item-item yang sedang dicentang.
   Future<void> _checkout() async {
     if (_selectedItemIds.isEmpty) {
       AppToast.warning(context, 'Pilih setidaknya satu produk untuk checkout');
@@ -200,6 +220,8 @@ class _CartPageState extends State<CartPage> {
     }
 
     final List<Map<String, dynamic>> checkoutItems = [];
+    
+    // Kumpulkan info detail produk yang dicentang
     for (var item in _cartItems) {
       if (_selectedItemIds.contains(item['id'])) {
         final variant = item['variant'] ?? {};
@@ -207,7 +229,7 @@ class _CartPageState extends State<CartPage> {
 
         checkoutItems.add({
           'cartItemId': item['id'],
-          'id': item['variantId'], // variantId needed for checkout
+          'id': item['variantId'], // variantId digunakan untuk API checkout
           'name': '${product['name']} - ${variant['name']}',
           'price': (double.tryParse(product['price']?.toString() ?? '0') ?? 0.0) + (double.tryParse(variant['price']?.toString() ?? '0') ?? 0.0),
           'imageUrl': product['imageUrl'],
@@ -216,6 +238,7 @@ class _CartPageState extends State<CartPage> {
       }
     }
 
+    // Arahkan ke halaman CheckoutPage dengan data item checkout terpilih
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -224,6 +247,7 @@ class _CartPageState extends State<CartPage> {
       ),
     );
 
+    // Setelah kembali dari halaman Checkout, reset pilihan centang dan muat ulang item keranjang terbaru
     if (mounted) {
       setState(() {
         _selectedItemIds.clear();
@@ -232,18 +256,18 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
+  /// Mendapatkan URL lengkap gambar produk dari backend.
   String _getImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.isEmpty) return '';
-    // Kalau backend sudah kirim full URL (http://... atau https://...), pakai apa adanya
     if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
       return rawPath;
     }
     final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
-    // Kalau rawPath sudah diawali '/' (misal "/uploads/nama.png"), jangan tambah "/uploads/" lagi
     final path = rawPath.startsWith('/') ? rawPath : '/uploads/$rawPath';
     return '$serverUrl$path';
   }
-  /// Format angka menjadi "Rp 245.000"
+
+  /// Memformat angka nominal ke Rupiah terformat.
   String _formatRupiah(dynamic value) {
     final parsed = double.tryParse(value.toString()) ?? 0;
     final intValue = parsed.round();
@@ -257,7 +281,7 @@ class _CartPageState extends State<CartPage> {
     return 'Rp ${buffer.toString()}';
   }
 
-  /// Harga per item adalah harga produk + harga varian
+  /// Menghitung harga per unit item (Harga Produk + Harga Tambahan Varian).
   double _itemPrice(dynamic item) {
     final variant = item['variant'] ?? {};
     final product = variant['product'] ?? {};
@@ -266,6 +290,7 @@ class _CartPageState extends State<CartPage> {
     return pPrice + vPrice;
   }
 
+  /// Menghitung total harga belanjaan dari seluruh item keranjang yang sedang dicentang.
   double _calculateTotal() {
     double total = 0;
     for (var item in _cartItems) {
@@ -277,11 +302,13 @@ class _CartPageState extends State<CartPage> {
     return total;
   }
 
+  /// Memeriksa apakah seluruh item yang ada di keranjang sedang dicentang.
   bool _isAllSelected() {
     if (_cartItems.isEmpty) return false;
     return _selectedItemIds.length == _cartItems.length;
   }
 
+  /// Mengaktifkan atau menonaktifkan seluruh centang item sekaligus (Pilih Semua).
   void _toggleSelectAll(bool? value) {
     setState(() {
       if (value == true) {
@@ -294,6 +321,7 @@ class _CartPageState extends State<CartPage> {
     });
   }
 
+  /// Mengaktifkan atau menonaktifkan centang satu item keranjang tertentu.
   void _toggleSelectItem(String cartItemId, bool? value) {
     setState(() {
       if (value == true) {
@@ -304,6 +332,7 @@ class _CartPageState extends State<CartPage> {
     });
   }
 
+  /// Membuat widget checkbox melingkar kustom yang estetik.
   Widget _buildCircleCheckbox({
     required bool value,
     required ValueChanged<bool?> onChanged,
@@ -329,6 +358,7 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
+  /// Membuat widget pengatur kuantitas item keranjang belanja.
   Widget _buildQuantityStepper(String cartItemId, int quantity) {
     return Container(
       decoration: BoxDecoration(
@@ -339,6 +369,7 @@ class _CartPageState extends State<CartPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Tombol kurangi kuantitas
           InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: quantity > 1
@@ -361,6 +392,7 @@ class _CartPageState extends State<CartPage> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ),
+          // Tombol tambah kuantitas
           InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: () => _updateQuantity(cartItemId, quantity, 1),
@@ -374,6 +406,7 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
+  /// Membuat kartu widget visual untuk masing-masing item keranjang belanja.
   Widget _buildCartItemCard(dynamic cartItem) {
     final cartItemId = cartItem['id'];
     final variant = cartItem['variant'] ?? {};
@@ -403,11 +436,13 @@ class _CartPageState extends State<CartPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Checkbox centang checkout item keranjang
                 _buildCircleCheckbox(
                   value: isSelected,
                   onChanged: (val) => _toggleSelectItem(cartItemId, val),
                 ),
                 const SizedBox(width: 10),
+                // Gambar produk
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
@@ -436,6 +471,7 @@ class _CartPageState extends State<CartPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
+                // Detail teks produk (Nama, varian, harga, kuantitas)
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,6 +519,7 @@ class _CartPageState extends State<CartPage> {
               ],
             ),
           ),
+          // Tombol Hapus Pojok Kanan Atas
           Positioned(
             top: 4,
             right: 4,
@@ -528,7 +565,7 @@ class _CartPageState extends State<CartPage> {
           ? const Center(child: Text('Keranjang Anda kosong'))
           : Column(
               children: [
-                // Pilih Semua & Hapus
+                // Bilah Pilih Semua & Hapus massal di bagian atas list
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Row(
@@ -566,7 +603,7 @@ class _CartPageState extends State<CartPage> {
                     ],
                   ),
                 ),
-                // List Produk Keranjang
+                // Daftar Produk Keranjang
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -577,7 +614,7 @@ class _CartPageState extends State<CartPage> {
                 ),
               ],
             ),
-      // Bagian Bawah untuk Checkout
+      // Panel Bawah untuk Checkout (Hanya muncul jika isi keranjang tidak kosong)
       bottomNavigationBar: _cartItems.isEmpty
           ? null
           : Container(
@@ -596,6 +633,7 @@ class _CartPageState extends State<CartPage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // Total Pembayaran terpusat
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,6 +655,7 @@ class _CartPageState extends State<CartPage> {
                       ),
                     ],
                   ),
+                  // Tombol Checkout
                   ElevatedButton(
                     onPressed: _selectedItemIds.isEmpty ? null : _checkout,
                     style: ElevatedButton.styleFrom(

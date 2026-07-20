@@ -4,6 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'login.dart';
 import 'main_navigation.dart';
 
+/// [SplashPage] adalah halaman sambutan (splash screen) pertama yang muncul
+/// saat pengguna membuka aplikasi. Halaman ini berfungsi untuk menampilkan branding
+/// sekaligus melakukan pengecekan sesi login pengguna di latar belakang.
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -15,26 +18,30 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
+    // Memulai pengecekan sesi login sesaat setelah widget masuk ke dalam tree
     _checkSession();
   }
 
+  /// Memeriksa apakah pengguna sudah login sebelumnya dengan mendeteksi keberadaan
+  /// token JWT di penyimpanan lokal (SharedPreferences).
   Future<void> _checkSession() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('jwt_token');
 
-    // Splash minimal tampil 2 detik biar nggak kedip/flash
+    // Menahan tampilan splash screen minimal selama 2 detik agar transisi tidak terlalu cepat/berkedip
     await Future.delayed(const Duration(seconds: 2));
 
+    // Memastikan widget masih terpasang di pohon widget (mounted) sebelum melakukan navigasi
     if (!mounted) return;
 
     if (token != null && token.isNotEmpty) {
-      // Ada token tersimpan -> anggap masih login, langsung ke Home
+      // Jika token JWT ditemukan dan tidak kosong, pengguna langsung diarahkan ke halaman navigasi utama (Dashboard)
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const MainNavigation()),
       );
     } else {
-      // Belum ada token -> ke halaman Login
+      // Jika token tidak ditemukan, arahkan pengguna ke halaman login untuk autentikasi
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginPage()),
@@ -45,113 +52,169 @@ class _SplashPageState extends State<SplashPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFFF6A55), Color(0xFFFFB648)],
+      body: Stack(
+        children: [
+          // Background gradasi putih dengan bias samar warna brand yang sangat lembut
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFFFFFF), // Putih murni
+                  Color(0xFFFFF6F5), // Putih dengan bias tipis oranye brand
+                  Color(0xFFFFFBF0), // Putih dengan bias tipis kuning brand
+                ],
+              ),
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
-              _buildLogo(),
-              const SizedBox(height: 32),
-              _buildIllustrationCard(),
-              const SizedBox(height: 28),
-              _buildTagline(),
-              const SizedBox(height: 18),
-              _buildDots(),
-              const Spacer(flex: 4),
-            ],
+          // Background pattern watermark tapak kaki hewan yang kreatif
+          _buildBackgroundWatermarks(),
+          SafeArea(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Spacer(flex: 4),
+                  // Logo aplikasi utama (App Icon) dengan animasi scale & fade-in
+                  _buildAnimatedLogo(),
+                  const SizedBox(height: 24),
+                  // Nama brand aplikasi Paw Patrol berwarna oranye brand sesuai konsistensi brand
+                  _buildAppName(),
+                  const SizedBox(height: 16),
+                  // Tagline modern dengan wadah lembut
+                  _buildTagline(),
+                  const Spacer(flex: 3),
+                  // Indikator loading oranye melingkar di bawah
+                  _buildLoader(),
+                  const SizedBox(height: 40),
+                ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildLogo() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+  /// Membuat pola watermark tapak kaki hewan di latar belakang untuk menambah nilai estetik.
+  Widget _buildBackgroundWatermarks() {
+    return Stack(
       children: [
-        Text(
-          'Paw',
-          style: GoogleFonts.poppins(
-            fontSize: 34,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
+        Positioned(
+          top: -40,
+          left: -40,
+          child: Icon(
+            Icons.pets,
+            size: 200,
+            color: const Color(0xFFFF6A55).withValues(alpha: 0.03),
           ),
         ),
-        const SizedBox(width: 8),
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+        Positioned(
+          bottom: -50,
+          right: -30,
+          child: Icon(
+            Icons.pets,
+            size: 250,
+            color: const Color(0xFFFFB648).withValues(alpha: 0.035),
           ),
-          child: const Icon(Icons.pets, color: Color(0xFFF16453), size: 22),
         ),
-        const SizedBox(width: 8),
-        Text(
-          'Patrol',
-          style: GoogleFonts.poppins(
-            fontSize: 34,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
+        Positioned(
+          top: 220,
+          right: -50,
+          child: Icon(
+            Icons.pets,
+            size: 130,
+            color: const Color(0xFFFF6A55).withValues(alpha: 0.02),
+          ),
+        ),
+        Positioned(
+          bottom: 180,
+          left: -40,
+          child: Icon(
+            Icons.pets,
+            size: 160,
+            color: const Color(0xFFFFB648).withValues(alpha: 0.02),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildIllustrationCard() {
-    return Container(
-      width: 260,
-      height: 260,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFC15C), Color(0xFFFF5C4D)],
-        ),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+  /// Membuat logo utama aplikasi dengan animasi Entrance Scale & Fade-in yang premium.
+  Widget _buildAnimatedLogo() {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 1200),
+      curve: Curves.elasticOut,
+      builder: (context, value, child) {
+        return Transform.scale(
+          scale: value,
+          child: Opacity(
+            opacity: value.clamp(0.0, 1.0),
+            child: Container(
+              width: 140,
+              height: 140,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(36),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF6A55).withValues(alpha: 0.12),
+                    blurRadius: 28,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.all(22),
+              child: child,
+            ),
           ),
-        ],
-      ),
-      padding: const EdgeInsets.all(24),
+        );
+      },
       child: Image.asset(
-        'assets/images/splash_dog_cat.png',
+        'assets/images/app_logo.png',
         fit: BoxFit.contain,
         errorBuilder: (context, error, stackTrace) =>
-            const Icon(Icons.pets, color: Colors.white, size: 80),
+            const Icon(Icons.pets, color: Color(0xFFFF6A55), size: 64),
       ),
     );
   }
 
+  /// Membuat teks nama brand aplikasi "Paw Patrol" berwarna oranye brand.
+  Widget _buildAppName() {
+    return Text(
+      'Paw Patrol',
+      style: GoogleFonts.poppins(
+        fontSize: 34,
+        fontWeight: FontWeight.w800,
+        color: const Color(0xFFFF6A55),
+        letterSpacing: 0.8,
+      ),
+    );
+  }
+
+  /// Membuat kontainer tagline belanja dengan kontras yang baik di atas putih bias.
   Widget _buildTagline() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 32),
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
+      margin: const EdgeInsets.symmetric(horizontal: 40),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(30),
+        color: const Color(0xFFFF6A55).withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFFF6A55).withValues(alpha: 0.12),
+          width: 1,
+        ),
       ),
       child: Text(
         'BELANJA KEBUTUHAN HEWAN\nKESAYANGANMU',
         textAlign: TextAlign.center,
         style: GoogleFonts.poppins(
-          color: Colors.white,
-          fontSize: 12.5,
+          color: const Color(0xFF4A5568),
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
           letterSpacing: 1.2,
           height: 1.5,
@@ -160,22 +223,15 @@ class _SplashPageState extends State<SplashPage> {
     );
   }
 
-  Widget _buildDots() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(3, (index) {
-        final isActive = index == 0;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          width: isActive ? 10 : 8,
-          height: isActive ? 10 : 8,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: isActive ? 1 : 0.5),
-            shape: BoxShape.circle,
-          ),
-        );
-      }),
+  /// Membuat indikator loading melingkar berwarna oranye brand.
+  Widget _buildLoader() {
+    return const SizedBox(
+      width: 24,
+      height: 24,
+      child: CircularProgressIndicator(
+        strokeWidth: 2.5,
+        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFF6A55)),
+      ),
     );
   }
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { goto } from "$app/navigation";
-    import { onMount } from "svelte";
+	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 
-    onMount(() => {
-        goto("/admin");
-    });
+	// Ketika halaman beranda diakses, lakukan redirect otomatis ke halaman admin dashboard
+	onMount(() => {
+		goto('/admin');
+	});
 </script>

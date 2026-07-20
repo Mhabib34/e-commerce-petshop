@@ -1,6 +1,7 @@
 import { prisma } from "../../config/prisma.ts";
 
 export const dashboardRepository = {
+  // Mengambil total pesanan, total produk, total customer, dan total revenue (pendapatan sukses)
   async getStats() {
     const [totalOrders, totalProducts, totalCustomers, revenueResult] =
       await Promise.all([
@@ -9,7 +10,7 @@ export const dashboardRepository = {
         prisma.user.count({ where: { role: "CUSTOMER" } }),
         prisma.order.aggregate({
           _sum: { totalPrice: true },
-          where: { status: "SELESAI" },
+          where: { status: "SELESAI" }, // Hanya hitung pesanan dengan status SELESAI
         }),
       ]);
 
@@ -21,6 +22,7 @@ export const dashboardRepository = {
     };
   },
 
+  // Menghitung data chart pendapatan per hari dalam periode N hari terakhir
   async getRevenueChart(days: number) {
     const since = new Date();
     since.setDate(since.getDate() - days);
@@ -35,9 +37,10 @@ export const dashboardRepository = {
       orderBy: { createdAt: "asc" },
     });
 
-    // Group by date
+    // Petakan ke map dengan format YYYY-MM-DD
     const map: Record<string, number> = {};
 
+    // Inisialisasi peta hari dengan nilai 0 agar tanggal kosong tetap tampil di chart
     for (let i = 0; i < days; i++) {
       const d = new Date();
       d.setDate(d.getDate() - (days - 1 - i));
@@ -45,6 +48,7 @@ export const dashboardRepository = {
       map[key] = 0;
     }
 
+    // Akumulasikan pendapatan pesanan ke tanggal masing-masing
     for (const order of orders) {
       const key = order.createdAt.toISOString().slice(0, 10);
       if (key in map) {
@@ -52,9 +56,11 @@ export const dashboardRepository = {
       }
     }
 
+    // Kembalikan format array [{ date, revenue }] untuk grafik frontend
     return Object.entries(map).map(([date, revenue]) => ({ date, revenue }));
   },
 
+  // Mengambil 5 data pesanan terbaru untuk ditampilkan di feed dashboard
   async getRecentOrders() {
     return prisma.order.findMany({
       take: 5,

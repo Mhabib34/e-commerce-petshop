@@ -2,24 +2,28 @@ import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { orderService } from "./order.service.ts";
 
+// Skema validasi pembuatan pesanan baru (dari keranjang belanja)
 const createSchema = z.object({
-  shippingAddress: z.string().min(1),
+  shippingAddress: z.string().min(1, "Alamat pengiriman wajib diisi"),
   paymentMethod: z.enum(["COD", "DUMMY", "GOPAY", "OVO", "DANA", "SHOPEEPAY"]),
   cartItemIds: z.array(z.string().uuid()).optional(),
 });
 
+// Skema validasi beli langsung (direct checkout satu produk)
 const directCheckoutSchema = z.object({
   variantId: z.string().uuid(),
   quantity: z.number().int().positive(),
-  shippingAddress: z.string().min(1),
+  shippingAddress: z.string().min(1, "Alamat pengiriman wajib diisi"),
   paymentMethod: z.enum(["COD", "DUMMY", "GOPAY", "OVO", "DANA", "SHOPEEPAY"]),
 });
 
+// Skema validasi pembaruan status pesanan (oleh admin)
 const updateStatusSchema = z.object({
   status: z.enum(["PENDING", "DIPROSES", "SELESAI"]),
 });
 
 export const orderController = {
+  // Mengambil daftar pesanan pelanggan yang sedang aktif login
   async getMyOrders(req: Request, res: Response, next: NextFunction) {
     try {
       const { status, page, limit } = req.query as Record<string, string>;
@@ -37,6 +41,7 @@ export const orderController = {
     }
   },
 
+  // Mengambil informasi satu pesanan berdasarkan ID milik pelanggan bersangkutan
   async getMyOrderById(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params["id"] as string;
@@ -47,6 +52,7 @@ export const orderController = {
     }
   },
 
+  // Melakukan checkout item yang ada di keranjang belanja
   async checkout(req: Request, res: Response, next: NextFunction) {
     try {
       const body = createSchema.parse(req.body);
@@ -57,6 +63,7 @@ export const orderController = {
     }
   },
 
+  // Melakukan beli langsung produk tanpa harus melalui keranjang belanja
   async directCheckout(req: Request, res: Response, next: NextFunction) {
     try {
       const body = directCheckoutSchema.parse(req.body);
@@ -67,6 +74,7 @@ export const orderController = {
     }
   },
 
+  // Mengambil data seluruh pesanan (untuk kebutuhan admin/dashboard)
   async getAllOrders(req: Request, res: Response, next: NextFunction) {
     try {
       const { status, page, limit } = req.query as Record<string, string>;
@@ -81,6 +89,7 @@ export const orderController = {
     }
   },
 
+  // Memperbarui status pesanan (misal dari PENDING ke DIPROSES)
   async updateStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params["id"] as string;

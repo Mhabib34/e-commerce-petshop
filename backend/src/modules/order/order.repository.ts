@@ -2,6 +2,7 @@ import { prisma } from "../../config/prisma.ts";
 import type { CreateOrderBody, OrderQuery } from "./order.types.ts";
 
 export const orderRepository = {
+  // Mengambil daftar pesanan khusus milik satu user (CUSTOMER)
   async findAllByUser(userId: string, query: OrderQuery) {
     const { status, page = 1, limit = 10 } = query;
     const skip = (page - 1) * limit;
@@ -29,10 +30,12 @@ export const orderRepository = {
     return { items, total, page, limit };
   },
 
+  // Mengambil data pesanan seluruh pengguna dengan filter opsional status & tanggal (ADMIN)
   async findAll(query: OrderQuery) {
     const { status, date, page = 1, limit = 10 } = query;
     const skip = (page - 1) * limit;
 
+    // Memetakan tanggal (date format YYYY-MM-DD) menjadi range UTC awal hingga akhir hari
     let createdAtFilter = undefined;
     if (date) {
       const start = new Date(date);
@@ -66,6 +69,7 @@ export const orderRepository = {
     return { items, total, page, limit };
   },
 
+  // Mencari satu transaksi pesanan berdasarkan ID beserta informasi pembeli & item produknya
   async findById(id: string) {
     return prisma.order.findUnique({
       where: { id },
@@ -78,6 +82,7 @@ export const orderRepository = {
     });
   },
 
+  // Membuat transaksi pesanan baru
   async create(
     userId: string,
     body: CreateOrderBody,
@@ -102,6 +107,7 @@ export const orderRepository = {
     });
   },
 
+  // Memperbarui status pesanan di database
   async updateStatus(id: string, status: "PENDING" | "DIPROSES" | "SELESAI") {
     return prisma.order.update({
       where: { id },

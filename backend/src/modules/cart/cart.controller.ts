@@ -2,16 +2,19 @@ import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { cartService } from "./cart.service.ts";
 
+// Skema validasi penambahan item produk/varian ke keranjang belanja
 const addSchema = z.object({
   variantId: z.string().uuid(),
   quantity: z.number().int().positive(),
 });
 
+// Skema validasi pembaruan kuantitas item produk/varian di keranjang
 const updateSchema = z.object({
   quantity: z.number().int().positive(),
 });
 
 export const cartController = {
+  // Mengambil daftar isi keranjang belanja user
   async getCart(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await cartService.getCart(req.user!.userId);
@@ -21,6 +24,7 @@ export const cartController = {
     }
   },
 
+  // Menambahkan item baru (atau menambahkan kuantitas jika varian sudah terdaftar) ke keranjang
   async addItem(req: Request, res: Response, next: NextFunction) {
     try {
       const body = addSchema.parse(req.body);
@@ -31,6 +35,7 @@ export const cartController = {
     }
   },
 
+  // Mengubah kuantitas item tertentu di keranjang belanja
   async updateItem(req: Request, res: Response, next: NextFunction) {
     try {
       const itemId = req.params["itemId"] as string;
@@ -42,6 +47,7 @@ export const cartController = {
     }
   },
 
+  // Menghapus item tertentu dari keranjang belanja
   async deleteItem(req: Request, res: Response, next: NextFunction) {
     try {
       const itemId = req.params["itemId"] as string;
