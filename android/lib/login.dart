@@ -75,7 +75,7 @@ class _LoginPageState extends State<LoginPage> {
       });
 
       try {
-        final dio = Dio();
+        final dio = ApiConstants.getDio();
         final response = await dio.post(
           '${ApiConstants.baseUrl}/auth/login',
           data: {

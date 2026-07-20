@@ -18,7 +18,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   static const _bgColor = Color(0xFFFDF1E7);
   static const _discountColor = Color(0xFF1F8A5E);
 
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   Map<String, dynamic>? _order;
   bool _isLoading = true;
   String _errorMessage = '';

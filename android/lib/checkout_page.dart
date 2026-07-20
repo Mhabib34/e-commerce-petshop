@@ -31,7 +31,7 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   final TextEditingController _addressController = TextEditingController();
 
   bool _isLoading = false;

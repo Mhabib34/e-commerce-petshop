@@ -21,7 +21,7 @@ class CartNotifier extends ValueNotifier<int> {
         return;
       }
 
-      final dio = Dio();
+      final dio = ApiConstants.getDio();
       final response = await dio.get(
         '${ApiConstants.baseUrl}/cart',
         options: Options(headers: {'Authorization': 'Bearer $token'}),

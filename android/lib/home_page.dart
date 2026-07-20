@@ -22,7 +22,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final TextEditingController _searchController = TextEditingController();
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   Timer? _debounce;
 
   List<dynamic> _categories = [];

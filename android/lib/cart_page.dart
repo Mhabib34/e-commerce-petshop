@@ -18,7 +18,7 @@ class _CartPageState extends State<CartPage> {
   static const _bgColor = Color(0xFFFDF1E7);
   static const _stepperBgColor = Color(0xFFF3E4D2);
 
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   List<dynamic> _cartItems = [];
   bool _isLoading = true;
   String _errorMessage = '';

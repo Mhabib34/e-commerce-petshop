@@ -16,7 +16,7 @@ class _OrdersPageState extends State<OrdersPage> {
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
 
-  final Dio _dio = Dio();
+  final Dio _dio = ApiConstants.getDio();
   List<dynamic> _orders = [];
   bool _isLoading = true;
   String _errorMessage = '';
@@ -196,23 +196,7 @@ class _OrdersPageState extends State<OrdersPage> {
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
           ),
         );
-      case 'SELESAI':
-        return ElevatedButton(
-          onPressed: () => _openDetail(orderId),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF1F6E52),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-          ),
-          child: const Text(
-            'Beri Ulasan',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-          ),
-        );
+
       default:
         return OutlinedButton(
           onPressed: () => _openDetail(orderId),
