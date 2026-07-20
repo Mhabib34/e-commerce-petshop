@@ -4,19 +4,21 @@
 	import { Search, Calendar, Download, X } from 'lucide-svelte';
 	import OrderDetailSlideover from './OrderDetailSlideover.svelte';
 	import { toast } from 'svelte-sonner';
-	
-	// Components
+
+	// Import Components
 	import OrderTable from '$lib/components/organisms/OrderTable.svelte';
 	import Pagination from '$lib/components/molecules/Pagination.svelte';
 	import { useUpdateOrderStatus } from '$lib/mutations/order';
 	import { PUBLIC_APP_NAME } from '$env/static/public';
 
+	// State filter pencarian, status order, tanggal, dan halaman aktif
 	let statusFilter = $state<OrderStatus | ''>('');
 	let dateFilter = $state('');
 	let search = $state('');
 	let currentPage = $state(1);
 	const limit = 10;
 
+	// Query asinkron memuat daftar transaksi pesanan berdasarkan status, tanggal, dan halaman aktif
 	const ordersQuery = useAdminOrders(() => ({
 		status: statusFilter || undefined,
 		date: dateFilter || undefined,
@@ -24,17 +26,21 @@
 		limit
 	}));
 
+	// Derivasi data pesanan secara reaktif
 	let orders = $derived<Order[]>(ordersQuery.data?.data ?? []);
 	let meta = $derived(ordersQuery.data?.meta);
 
+	// Mutasi untuk memperbarui status pesanan (misal: DIPROSES -> SELESAI)
 	const updateStatusMutation = useUpdateOrderStatus();
 
+	// Menangani pembaruan status pesanan di database
 	function handleUpdateStatus(id: string, status: OrderStatus) {
 		updateStatusMutation.mutate(
 			{ id, status },
 			{
 				onSuccess: () => {
 					toast.success('Status pesanan berhasil diperbarui');
+					// Perbarui status pada detail yang sedang aktif ditampilkan di slideover
 					if (selectedOrder && selectedOrder.id === id) {
 						selectedOrder = { ...selectedOrder, status };
 					}
@@ -46,15 +52,17 @@
 		);
 	}
 
-	// Slideover
+	// State slideover untuk detail transaksi terpilih
 	let slideoverOpen = $state(false);
 	let selectedOrder = $state<Order | null>(null);
 
+	// Membuka panel slideover detail pesanan
 	function viewOrder(order: Order) {
 		selectedOrder = order;
 		slideoverOpen = true;
 	}
 
+	// Meng-export seluruh pesanan di halaman aktif menjadi berkas spreadsheet CSV
 	function exportToCSV() {
 		const ordersData = ordersQuery.data?.data || [];
 		if (ordersData.length === 0) {
@@ -62,8 +70,7 @@
 			return;
 		}
 
-		// Import the date formatter just for CSV logic
-		// This avoids keeping duplicate logic in the page component
+		// Melakukan impor dinamis (dynamic import) utilitas format tanggal saat fungsi dipicu
 		import('$lib/utils/formatters').then(({ formatDate }) => {
 			const headers = ['ID Pesanan', 'Tanggal', 'Pelanggan', 'Status', 'Total (Rp)'];
 			const csvContent = [
@@ -79,11 +86,15 @@
 				)
 			].join('\n');
 
+			// Membuat objek Blob berkas CSV dan men-download-nya secara programmatik
 			const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
 			const link = document.createElement('a');
 			const url = URL.createObjectURL(blob);
 			link.setAttribute('href', url);
-			link.setAttribute('download', `pesanan_petshop_${new Date().toISOString().split('T')[0]}.csv`);
+			link.setAttribute(
+				'download',
+				`pesanan_petshop_${new Date().toISOString().split('T')[0]}.csv`
+			);
 			link.style.visibility = 'hidden';
 			document.body.appendChild(link);
 			link.click();
@@ -171,14 +182,14 @@
 				<div class="absolute left-3 text-gray-500 pointer-events-none">
 					<Calendar size={16} />
 				</div>
-				<input 
-					type="date" 
-					bind:value={dateFilter} 
+				<input
+					type="date"
+					bind:value={dateFilter}
 					class="pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 transition-all shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20"
 				/>
 				{#if dateFilter}
-					<button 
-						onclick={() => dateFilter = ''} 
+					<button
+						onclick={() => (dateFilter = '')}
 						class="absolute -top-1.5 -right-1.5 bg-gray-200 hover:bg-gray-300 rounded-full p-0.5 text-gray-600 transition-colors z-20 cursor-pointer"
 					>
 						<X size={12} />
@@ -195,19 +206,17 @@
 	</div>
 
 	<!-- Orders Table Container -->
-	<div class="bg-[#FCF9F7] rounded-3xl p-8 shadow-[0_2px_20px_-10px_rgba(0,0,0,0.05)] border border-[#F4E1D2]/50">
-		<OrderTable 
-			{orders}
-			isLoading={ordersQuery.isLoading}
-			onView={viewOrder}
-		/>
+	<div
+		class="bg-[#FCF9F7] rounded-3xl p-8 shadow-[0_2px_20px_-10px_rgba(0,0,0,0.05)] border border-[#F4E1D2]/50"
+	>
+		<OrderTable {orders} isLoading={ordersQuery.isLoading} onView={viewOrder} />
 
 		<Pagination {meta} bind:currentPage />
 	</div>
 
-	<OrderDetailSlideover 
-		bind:isOpen={slideoverOpen} 
-		order={selectedOrder} 
+	<OrderDetailSlideover
+		bind:isOpen={slideoverOpen}
+		order={selectedOrder}
 		onUpdateStatus={handleUpdateStatus}
 		isUpdating={updateStatusMutation.isPending}
 	/>

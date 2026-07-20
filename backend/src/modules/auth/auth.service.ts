@@ -7,18 +7,22 @@ import { UnauthorizedError } from "../../errors/UnauthorizedError.ts";
 import type { RegisterBody, LoginBody, AuthResponse } from "./auth.types.ts";
 
 export const authService = {
+  // Logika bisnis pendaftaran (register) user
   async register(body: RegisterBody): Promise<AuthResponse> {
+    // Validasi apakah email yang didaftarkan sudah terpakai
     const existing = await authRepository.findByEmail(body.email);
     if (existing) {
       throw new ValidationError("Email already registered");
     }
 
+    // Mengamankan password user menggunakan salt hashing bcrypt
     const hashedPassword = await bcrypt.hash(body.password, 10);
     const user = await authRepository.create({
       ...body,
       password: hashedPassword,
     });
 
+    // Menandatangani token JWT baru yang valid selama 7 hari
     const token = jwt.sign(
       { userId: user.id, role: user.role },
       env.JWT_SECRET,
@@ -28,17 +32,21 @@ export const authService = {
     return { token, user };
   },
 
+  // Logika bisnis masuk sistem (login)
   async login(body: LoginBody): Promise<AuthResponse> {
+    // Temukan user berdasarkan alamat email
     const user = await authRepository.findByEmail(body.email);
     if (!user) {
       throw new UnauthorizedError("Invalid email or password");
     }
 
+    // Bandingkan password mentah dengan password terenkripsi di database
     const isMatch = await bcrypt.compare(body.password, user.password);
     if (!isMatch) {
       throw new UnauthorizedError("Invalid email or password");
     }
 
+    // Buat token JWT baru setelah login berhasil
     const token = jwt.sign(
       { userId: user.id, role: user.role },
       env.JWT_SECRET,
@@ -58,6 +66,7 @@ export const authService = {
     };
   },
 
+  // Logika bisnis mengambil profile detail user
   async me(userId: string) {
     const user = await authRepository.findById(userId);
     if (!user) {
@@ -66,6 +75,7 @@ export const authService = {
     return user;
   },
 
+  // Logika bisnis memperbarui informasi profil user
   async updateProfile(userId: string, data: { name?: string; phone?: string; address?: string }) {
     const user = await authRepository.findById(userId);
     if (!user) {

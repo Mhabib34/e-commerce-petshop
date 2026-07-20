@@ -6,34 +6,42 @@
 	import { Search, LogOut } from 'lucide-svelte';
 	import { Toaster, toast } from 'svelte-sonner';
 
+	// Mengambil slot anak halaman
 	const { children } = $props();
+	// Memeriksa status sesi login pengguna saat ini
 	const meQuery = useMe();
 
 	let globalSearch = $state('');
 	let searchTimeout: ReturnType<typeof setTimeout>;
 
+	// Penanganan debounced input pencarian produk global (delay 300ms)
 	function handleGlobalInput() {
 		clearTimeout(searchTimeout);
 		searchTimeout = setTimeout(() => {
 			const query = globalSearch.trim();
 			if (query) {
+				// Arahkan user ke halaman produk dengan query pencarian 'q'
 				goto(`/admin/products?q=${encodeURIComponent(query)}`, { keepFocus: true });
 			} else if (page.url.pathname === '/admin/products') {
+				// Reset pencarian jika input dikosongkan saat berada di halaman produk
 				goto(`/admin/products`, { keepFocus: true });
 			}
 		}, 300);
 	}
 
-	// Redirect if not admin
+	// Efek Reaktif untuk memproteksi halaman admin (Authorization & Authentication Check)
 	$effect(() => {
+		// Jika token tidak valid / error, paksa kembali ke login
 		if (meQuery.isError) {
 			goto('/login');
 		}
+		// Jika berhasil dimuat namun role bukan ADMIN, arahkan kembali ke login
 		if (meQuery.data && meQuery.data.data?.role !== 'ADMIN') {
 			goto('/login');
 		}
 	});
 
+	// Menampilkan dialog popup konfirmasi keluar (logout)
 	function logout() {
 		toast('Konfirmasi Logout', {
 			description: 'Apakah Anda yakin ingin keluar dari akun ini?',
@@ -41,6 +49,7 @@
 			action: {
 				label: 'Ya, Logout',
 				onClick: () => {
+					// Hapus token JWT sesi dan arahkan kembali ke login
 					localStorage.removeItem('token');
 					goto('/login');
 				}
@@ -52,6 +61,7 @@
 		});
 	}
 
+	// Konfigurasi daftar navigasi baris samping (Sidebar Navigation)
 	const navItems = [
 		{ href: '/admin', label: 'Dashboard', icon: 'dashboard' },
 		{ href: '/admin/products', label: 'Produk', icon: 'produk' },
@@ -59,6 +69,7 @@
 		{ href: '/admin/orders', label: 'Pesanan', icon: 'pesanan' }
 	];
 
+	// Memeriksa apakah rute menu navigasi aktif saat ini
 	function isActive(href: string): boolean {
 		if (href === '/admin') return page.url.pathname === '/admin';
 		return page.url.pathname.startsWith(href);
@@ -79,14 +90,17 @@
 		<p class="loading-text">Memuat...</p>
 	</div>
 {:else if meQuery.data?.data?.role === 'ADMIN'}
-	<Toaster 
+	<Toaster
 		richColors
-		position="top-right" 
+		position="top-right"
 		toastOptions={{
-			style: 'background: #FEFDFB; border: 2px solid #F4E1D2; color: #374151; border-radius: 20px; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.1); padding: 16px;',
+			style:
+				'background: #FEFDFB; border: 2px solid #F4E1D2; color: #374151; border-radius: 20px; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.1); padding: 16px;',
 			descriptionClass: 'text-gray-500 font-medium',
-			actionButtonStyle: 'background: #FF6B6B; color: white; border-radius: 10px; font-weight: 700; padding: 8px 16px; border: none;',
-			cancelButtonStyle: 'background: #F3F4F6; color: #4B5563; border-radius: 10px; font-weight: 700; padding: 8px 16px; border: none;'
+			actionButtonStyle:
+				'background: #FF6B6B; color: white; border-radius: 10px; font-weight: 700; padding: 8px 16px; border: none;',
+			cancelButtonStyle:
+				'background: #F3F4F6; color: #4B5563; border-radius: 10px; font-weight: 700; padding: 8px 16px; border: none;'
 		}}
 	/>
 	<div class="admin-layout">

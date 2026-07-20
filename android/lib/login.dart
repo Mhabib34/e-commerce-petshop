@@ -7,7 +7,10 @@ import 'core/utils/app_toast.dart';
 import 'register.dart';
 import 'main_navigation.dart';
 
-// ---- Palette sesuai desain ----
+/// Halaman Login untuk autentikasi pengguna masuk ke aplikasi Paw Patrol.
+/// File ini mencakup pengaturan skema warna, custom clipper, dan penanganan login ke API.
+
+// ---- Palette warna khusus halaman Login sesuai desain mockup ----
 class _LoginColors {
   static const background = Color(0xFFFDF0E6);
   static const shieldOuter = Color(0xFFF5C2B8);
@@ -22,13 +25,16 @@ class _LoginColors {
   static const labelText = Color(0xFF3B3B3B);
 }
 
-// ---- Clipper untuk bentuk "shield" pada gambar ----
+/// [ShieldClipper] adalah pemotong custom (CustomClipper) yang digunakan untuk membentuk
+/// panel belakang gambar anjing/kucing agar menyerupai bentuk perisai (shield).
 class ShieldClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final w = size.width;
     final h = size.height;
     final radius = w * 0.35;
+    
+    // Menggambar kurva perisai menggunakan bezier path
     final path = Path()
       ..moveTo(0, radius)
       ..quadraticBezierTo(0, 0, radius, 0)
@@ -53,33 +59,40 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  // GlobalKey untuk mengidentifikasi dan memvalidasi Form secara unik
   final _formKey = GlobalKey<FormState>();
 
+  // Controller untuk menangkap input teks dari pengguna
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
+  // Status visual untuk menyembunyikan/menampilkan password dan indikator loading
   bool _obscurePassword = true;
   bool _isLoading = false;
 
   @override
   void dispose() {
+    // Membebaskan memori controller saat halaman dihancurkan
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
+  /// Memproses pengiriman data login ke API server.
   Future<void> _handleLogin() async {
+    // Validasi input form sebelum memproses request API
     if (_formKey.currentState!.validate()) {
       setState(() {
-        _isLoading = true;
+        _isLoading = true; // Mengaktifkan indikator loading/loading spinner
       });
 
       try {
+        // Melakukan request POST ke endpoint '/auth/login'
         final dio = ApiConstants.getDio();
         final response = await dio.post(
           '${ApiConstants.baseUrl}/auth/login',
           data: {
-            'email': _emailController.text,
+            'email': _emailController.text.trim(),
             'password': _passwordController.text,
           },
         );
@@ -88,12 +101,14 @@ class _LoginPageState extends State<LoginPage> {
           final data = response.data['data'];
           final token = data['token'];
 
+          // Menyimpan token JWT ke penyimpanan lokal SharedPreferences untuk persistensi sesi
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('jwt_token', token);
 
           if (mounted) {
             AppToast.success(context, 'Login berhasil');
 
+            // Mengarahkan pengguna ke halaman navigasi utama dan menghapus riwayat navigasi sebelumnya
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (context) => const MainNavigation()),
@@ -101,6 +116,7 @@ class _LoginPageState extends State<LoginPage> {
           }
         }
       } on DioException catch (e) {
+        // Menangkap error dari pustaka Dio (terkait koneksi atau respons HTTP)
         String errorMessage = 'Gagal login';
         if (e.response != null && e.response?.data != null) {
           errorMessage = e.response?.data['message'] ?? errorMessage;
@@ -111,13 +127,14 @@ class _LoginPageState extends State<LoginPage> {
       } finally {
         if (mounted) {
           setState(() {
-            _isLoading = false;
+            _isLoading = false; // Mematikan indikator loading
           });
         }
       }
     }
   }
 
+  /// Membuat dekorasi input kustom (InputDecoration) untuk form input agar tampil konsisten.
   InputDecoration _fieldDecoration({
     required String hint,
     required IconData icon,
@@ -174,7 +191,7 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   const SizedBox(height: 16),
 
-                  // ---- Gambar shield puppy ----
+                  // ---- Bagian Ilustrasi Puppy dengan Bentuk Perisai (Shield) ----
                   Center(
                     child: SizedBox(
                       width: 230,
@@ -182,7 +199,7 @@ class _LoginPageState extends State<LoginPage> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          // Ring luar (pink)
+                          // Ring luar perisai (berwarna pink pastel)
                           ClipPath(
                             clipper: ShieldClipper(),
                             child: Container(
@@ -191,7 +208,7 @@ class _LoginPageState extends State<LoginPage> {
                               color: _LoginColors.shieldOuter,
                             ),
                           ),
-                          // Panel putih + gambar
+                          // Panel putih bagian dalam dan gambar puppy
                           ClipPath(
                             clipper: ShieldClipper(),
                             child: Container(
@@ -214,6 +231,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 28),
 
+                  // ---- Teks Judul dan Subjudul ----
                   Text(
                     'Selamat Datang Kembali!',
                     textAlign: TextAlign.center,
@@ -234,7 +252,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 28),
 
-                  // ---- Email ----
+                  // ---- Form Input Email ----
                   Text(
                     'Email',
                     style: GoogleFonts.poppins(
@@ -254,14 +272,14 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Please enter your email';
+                        return 'Silakan masukkan email Anda';
                       }
                       return null;
                     },
                   ),
                   const SizedBox(height: 18),
 
-                  // ---- Password ----
+                  // ---- Form Input Password ----
                   Text(
                     'Password',
                     style: GoogleFonts.poppins(
@@ -287,6 +305,7 @@ class _LoginPageState extends State<LoginPage> {
                           size: 20,
                         ),
                         onPressed: () {
+                          // Toggle status sembunyikan/tampilkan password
                           setState(() {
                             _obscurePassword = !_obscurePassword;
                           });
@@ -295,14 +314,14 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Please enter your password';
+                        return 'Silakan masukkan password Anda';
                       }
                       return null;
                     },
                   ),
                   const SizedBox(height: 28),
 
-                  // ---- Tombol Masuk ----
+                  // ---- Tombol Aksi Masuk (Login Button) ----
                   ElevatedButton(
                     onPressed: _isLoading ? null : _handleLogin,
                     style: ElevatedButton.styleFrom(
@@ -340,7 +359,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 20),
 
-                  // ---- Redirect ke Register ----
+                  // ---- Navigasi ke Halaman Register (Daftar Akun Baru) ----
                   Center(
                     child: RichText(
                       text: TextSpan(

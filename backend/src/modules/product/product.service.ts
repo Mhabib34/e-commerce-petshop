@@ -8,6 +8,7 @@ import fs from "fs";
 import path from "path";
 
 export const productService = {
+  // Mengambil data produk ter-paginasi beserta metadata total halaman
   async getAll(query: ProductQuery) {
     const page = Number(query.page ?? 1);
     const limit = Number(query.limit ?? 10);
@@ -24,18 +25,21 @@ export const productService = {
     };
   },
 
+  // Mengambil satu data produk dan melempar NotFoundError jika tidak ada
   async getById(id: string) {
     const product = await productRepository.findById(id);
     if (!product) throw new NotFoundError("Product not found");
     return product;
   },
 
+  // Logika bisnis membuat produk baru dengan validasi kategori
   async create(body: CreateProductBody, imageUrl?: string) {
     const category = await categoryRepository.findById(body.categoryId);
     if (!category) throw new NotFoundError("Category not found");
     return productRepository.create(body, imageUrl);
   },
 
+  // Logika bisnis memperbarui produk
   async update(id: string, body: UpdateProductBody, imageUrl?: string) {
     const product = await productRepository.findById(id);
     if (!product) throw new NotFoundError("Product not found");
@@ -45,6 +49,7 @@ export const productService = {
       if (!category) throw new NotFoundError("Category not found");
     }
 
+    // Jika mengunggah gambar baru, hapus gambar lama dari filesystem lokal server untuk menghemat ruang
     if (imageUrl && product.imageUrl) {
       const oldPath = path.resolve("uploads", path.basename(product.imageUrl));
       if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
@@ -53,6 +58,7 @@ export const productService = {
     try {
       return await productRepository.update(id, body, imageUrl);
     } catch (error: any) {
+      // Tangani error referensi database (Prisma Foreign Key constraint error P2003)
       if (error?.code === 'P2003') {
         throw new ValidationError("Gagal menyimpan: Varian produk yang sudah pernah dipesan tidak dapat dihapus. Solusi: Kembalikan varian yang dihapus, dan ubah stoknya menjadi 0.");
       }
@@ -60,6 +66,7 @@ export const productService = {
     }
   },
 
+  // Logika bisnis menghapus produk
   async delete(id: string) {
     const product = await productRepository.findById(id);
     if (!product) throw new NotFoundError("Product not found");

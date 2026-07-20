@@ -4,7 +4,11 @@ import 'package:dio/dio.dart';
 import 'core/constants/api_constants.dart';
 import 'core/utils/app_toast.dart';
 
-// ---- Palette sesuai desain ----
+/// Halaman Registrasi untuk membuat akun pengguna baru di aplikasi Paw Patrol.
+/// Halaman ini menyertakan validasi data input (nama, email, telepon, dan password)
+/// serta mengirimkan data ke endpoint registrasi API.
+
+// ---- Palette warna khusus halaman Registrasi sesuai tema desain ----
 class _RegisterColors {
   static const background = Color(0xFFFDF0E6);
   static const card = Color(0xFFFFFFFF);
@@ -28,18 +32,22 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
+  // GlobalKey untuk mengidentifikasi dan memvalidasi Form secara unik
   final _formKey = GlobalKey<FormState>();
 
+  // Controller untuk menangkap teks dari masing-masing field input
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
 
+  // Status visual untuk menyembunyikan/menampilkan password dan indikator loading
   bool _obscurePassword = true;
   bool _isLoading = false;
 
   @override
   void dispose() {
+    // Membebaskan memori controller saat halaman dihancurkan
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -47,31 +55,36 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
+  /// Memproses registrasi akun baru ke API server.
   Future<void> _handleRegister() async {
+    // Memvalidasi seluruh TextFormField di dalam widget Form
     if (_formKey.currentState!.validate()) {
       setState(() {
-        _isLoading = true;
+        _isLoading = true; // Mengaktifkan indikator loading
       });
 
       try {
         final dio = ApiConstants.getDio();
+        // Mengirim request POST berisi data nama, email, password, dan telepon ke endpoint register
         final response = await dio.post(
           '${ApiConstants.baseUrl}/auth/register',
           data: {
-            'name': _nameController.text,
-            'email': _emailController.text,
+            'name': _nameController.text.trim(),
+            'email': _emailController.text.trim(),
             'password': _passwordController.text,
-            'phone': _phoneController.text,
+            'phone': _phoneController.text.trim(),
           },
         );
 
+        // Jika respons berstatus sukses (200 atau 201 Created)
         if (response.statusCode == 200 || response.statusCode == 201) {
           if (mounted) {
-            AppToast.success(context, 'Registrasi berhasil!');
-            Navigator.pop(context);
+            AppToast.success(context, 'Registrasi berhasil! Silakan masuk.');
+            Navigator.pop(context); // Kembali ke halaman Login setelah berhasil daftar
           }
         }
       } on DioException catch (e) {
+        // Menangkap error dari backend API atau kendala jaringan
         String errorMessage = 'Gagal mendaftar';
         if (e.response != null && e.response?.data != null) {
           errorMessage = e.response?.data['message'] ?? errorMessage;
@@ -82,13 +95,14 @@ class _RegisterPageState extends State<RegisterPage> {
       } finally {
         if (mounted) {
           setState(() {
-            _isLoading = false;
+            _isLoading = false; // Mematikan indikator loading
           });
         }
       }
     }
   }
 
+  /// Membuat dekorasi input kustom (InputDecoration) untuk form input agar seragam.
   InputDecoration _fieldDecoration({
     required String hint,
     required IconData icon,
@@ -127,6 +141,7 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  /// Membuat label di atas TextFormField.
   Widget _fieldLabel(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -155,7 +170,7 @@ class _RegisterPageState extends State<RegisterPage> {
               children: [
                 const SizedBox(height: 8),
 
-                // ---- Brand header ----
+                // ---- Bagian Header Brand ----
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -192,7 +207,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 24),
 
-                // ---- Card berisi form ----
+                // ---- Panel Card Berisi Formulir Input ----
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -209,7 +224,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Nama Lengkap
+                      // Input Nama Lengkap
                       _fieldLabel('Nama Lengkap'),
                       TextFormField(
                         controller: _nameController,
@@ -220,14 +235,14 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Please enter your name';
+                            return 'Silakan masukkan nama Anda';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
 
-                      // Email
+                      // Input Email dengan validasi format Regex email standar
                       _fieldLabel('Email'),
                       TextFormField(
                         controller: _emailController,
@@ -239,19 +254,19 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Please enter your email';
+                            return 'Silakan masukkan email Anda';
                           }
                           if (!RegExp(
                             r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
                           ).hasMatch(value)) {
-                            return 'Please enter a valid email';
+                            return 'Format email tidak valid (contoh: a@b.com)';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
 
-                      // No. Telepon
+                      // Input No. Telepon dengan validasi format nomor HP Indonesia
                       _fieldLabel('No. Telepon'),
                       TextFormField(
                         controller: _phoneController,
@@ -263,8 +278,9 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Please enter your phone number';
+                            return 'Silakan masukkan nomor telepon Anda';
                           }
+                          // Validasi nomor HP berawalan '08' dengan panjang total 10-13 karakter
                           if (!RegExp(r'^08[0-9]{8,11}$').hasMatch(value)) {
                             return 'Nomor HP tidak valid (contoh: 08123456789)';
                           }
@@ -273,7 +289,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Password
+                      // Input Password dengan validasi panjang minimal
                       _fieldLabel('Password'),
                       TextFormField(
                         controller: _passwordController,
@@ -291,6 +307,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               size: 20,
                             ),
                             onPressed: () {
+                              // Toggle status sembunyikan/tampilkan password
                               setState(() {
                                 _obscurePassword = !_obscurePassword;
                               });
@@ -299,17 +316,17 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Please enter a password';
+                            return 'Silakan masukkan password Anda';
                           }
                           if (value.length < 8) {
-                            return 'Password minimal 8 karakter';
+                            return 'Password minimal terdiri dari 8 karakter';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 24),
 
-                      // ---- Tombol Daftar ----
+                      // ---- Tombol Aksi Daftar (Register Button) ----
                       ElevatedButton(
                         onPressed: _isLoading ? null : _handleRegister,
                         style: ElevatedButton.styleFrom(
@@ -347,7 +364,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                       const SizedBox(height: 14),
 
-                      // ---- Syarat & Ketentuan (UI only) ----
+                      // ---- Teks Persetujuan Syarat & Ketentuan ----
                       RichText(
                         textAlign: TextAlign.center,
                         text: TextSpan(
@@ -376,7 +393,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 24),
 
-                // ---- Redirect ke Login ----
+                // ---- Teks Pilihan Kembali ke Halaman Login ----
                 Center(
                   child: RichText(
                     text: TextSpan(

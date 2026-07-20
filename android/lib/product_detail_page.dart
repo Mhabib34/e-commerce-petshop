@@ -8,6 +8,11 @@ import 'core/cart_notifier.dart';
 import 'core/utils/app_toast.dart';
 import 'checkout_page.dart';
 
+/// Halaman Detail Produk untuk menampilkan informasi rinci mengenai produk.
+/// Halaman ini mendukung pemilihan varian produk, pengaturan jumlah beli (quantity),
+/// penambahan produk ke keranjang belanja (Add to Cart), serta pembelian langsung (Beli Sekarang/Direct Checkout).
+
+// ---- Palette warna khusus halaman Detail Produk ----
 class _DetailColors {
   static const primary = Color(0xFFF16453);
   static const priceColor = Color(0xFFF16453);
@@ -18,6 +23,7 @@ class _DetailColors {
 }
 
 class ProductDetailPage extends StatefulWidget {
+  // Objek produk yang dikirimkan dari halaman Home/halaman pemanggil
   final Map<String, dynamic> product;
 
   const ProductDetailPage({super.key, required this.product});
@@ -27,27 +33,33 @@ class ProductDetailPage extends StatefulWidget {
 }
 
 class _ProductDetailPageState extends State<ProductDetailPage> {
+  // Instance Dio untuk memicu pemanggilan API
   final Dio _dio = ApiConstants.getDio();
+  
   Map<String, dynamic>? _product;
-  int _quantity = 1;
-  String? _selectedVariantId;
-  bool _isWishlisted = false;
+  int _quantity = 1; // Menyimpan kuantitas produk yang ingin dibeli
+  String? _selectedVariantId; // Menyimpan ID varian produk terpilih
+  bool _isWishlisted = false; // Status apakah produk masuk wishlist dekoratif
 
   @override
   void initState() {
     super.initState();
     _product = widget.product;
+    
+    // Set varian pertama secara default jika produk memiliki pilihan varian
     final variants = _product?['variants'];
     if (variants != null && variants is List && variants.isNotEmpty) {
       _selectedVariantId = variants[0]['id'].toString();
     }
   }
 
+  /// Mengambil token JWT pengguna dari SharedPreferences.
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('jwt_token');
   }
 
+  /// Menambahkan item ke keranjang belanja melalui API backend.
   Future<void> _addToCart() async {
     try {
       final token = await _getToken();
@@ -64,6 +76,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         return;
       }
 
+      // Kirim request POST berisi ID varian dan kuantitas produk ke endpoint '/cart'
       final response = await _dio.post(
         '${ApiConstants.baseUrl}/cart',
         options: Options(headers: {'Authorization': 'Bearer $token'}),
@@ -72,7 +85,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
       if ((response.statusCode == 200 || response.statusCode == 201) &&
           response.data['success'] == true) {
-        // Sinkronkan badge cart di bottom nav
+        // Sinkronkan badge cart di bottom nav agar angka keranjang langsung terupdate secara real-time
         CartNotifier.instance.refresh();
         if (mounted) {
           AppToast.success(
@@ -93,6 +106,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
   }
 
+  /// Memproses pembelian langsung tanpa melalui keranjang belanja utama (Direct Checkout).
   Future<void> _directCheckout() async {
     final token = await _getToken();
     if (token == null) {
@@ -110,11 +124,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       return;
     }
 
+    // Temukan detail objek varian terpilih dari list varian produk
     final variant = (_product!['variants'] as List?)?.firstWhere(
       (v) => v['id'].toString() == variantId,
       orElse: () => null,
     );
 
+    // Siapkan list data pembelian langsung untuk dikirimkan ke halaman Checkout
     final List<Map<String, dynamic>> checkoutItems = [
       {
         'id': variantId,
@@ -126,6 +142,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     ];
 
     if (!mounted) return;
+    
+    // Arahkan ke halaman CheckoutPage dengan mode isDirectCheckout bernilai true
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -135,12 +153,14 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
+  /// Membagikan tautan produk menggunakan plugin share_plus.
   void _shareProduct() {
     final name = _product?['name'] ?? 'Produk';
     final price = _formatRupiah(_product?['price']);
     Share.share('Lihat produk ini di Paw Patrol: $name - $price');
   }
 
+  /// Membentuk URL gambar penuh dari backend.
   String _getImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.isEmpty) return '';
     if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
@@ -151,6 +171,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return '$serverUrl$path';
   }
 
+  /// Mengonversi angka harga menjadi format Rupiah terformat.
   String _formatRupiah(dynamic rawValue) {
     num value;
     if (rawValue is num) {
@@ -171,6 +192,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return 'Rp $buffer';
   }
 
+  /// Mendapatkan harga produk yang disesuaikan dengan harga varian jika varian dipilih.
+  /// Skema: Harga Dasar Produk + Selisih Harga Varian
   double _getDisplayedPrice() {
     final productPrice = double.tryParse(_product?['price']?.toString() ?? '0') ?? 0.0;
     if (_selectedVariantId == null) return productPrice;
@@ -184,6 +207,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return productPrice;
   }
 
+  /// Mendapatkan stok produk berdasarkan varian terpilih, fallback ke stok produk utama jika tidak ada varian.
   int _getDisplayedStock() {
     final productStock = int.tryParse(_product?['stock']?.toString() ?? '0') ?? 0;
     if (_selectedVariantId == null) return productStock;
@@ -220,7 +244,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ---- Gambar + tombol overlay ----
+                  // ---- Gambar + tombol overlay back, share, wishlist ----
                   Stack(
                     children: [
                       Container(
@@ -289,7 +313,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     ],
                   ),
 
-                  // ---- Kartu putih overlap ----
+                  // ---- Kartu putih konten produk overlap ----
                   Transform.translate(
                     offset: const Offset(0, -24),
                     child: Container(
@@ -316,6 +340,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                   color: _DetailColors.priceColor,
                                 ),
                               ),
+                              // Lencana info sisa stok produk
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
@@ -356,7 +381,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ),
                           const SizedBox(height: 8),
 
-                          // ---- Rating & terjual (dummy, API belum support) ----
+                          // ---- Bar Rating & Terjual (Data dummy, pemanis UI) ----
                           const Row(
                             children: [
                               Icon(
@@ -370,7 +395,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
-                                ),
+                                  ),
                               ),
                               SizedBox(width: 6),
                               Text(
@@ -391,6 +416,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ),
                           const SizedBox(height: 16),
 
+                          // Deskripsi Produk
                           Text(
                             product['description'] ??
                                 'Tidak ada deskripsi tersedia.',
@@ -402,7 +428,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ),
                           const SizedBox(height: 20),
 
-                          // ---- Pilih Varian ----
+                          // ---- Pilihan Varian Produk ----
                           if (variants.isNotEmpty) ...[
                             const Text(
                               'Pilih Varian',
@@ -422,6 +448,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                     _selectedVariantId == variantId;
                                 return GestureDetector(
                                   onTap: () {
+                                    // Ganti varian terpilih dan perbarui state stock & price
                                     setState(() {
                                       _selectedVariantId = variantId;
                                     });
@@ -464,7 +491,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ],
                           const SizedBox(height: 12),
 
-                          // ---- Jumlah ----
+                          // ---- Bar Pengaturan Jumlah/Kuantitas Beli ----
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -478,6 +505,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               ),
                               Row(
                                 children: [
+                                  // Tombol Kurang Kuantitas
                                   _stepperButton(
                                     icon: Icons.remove,
                                     onTap: _quantity > 1
@@ -495,6 +523,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                       ),
                                     ),
                                   ),
+                                  // Tombol Tambah Kuantitas
                                   _stepperButton(
                                     icon: Icons.add,
                                     onTap: () => setState(() => _quantity++),
@@ -513,7 +542,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             ),
           ),
 
-          // ---- Bottom bar: Tambah ke Keranjang & Beli Sekarang ----
+          // ---- Bottom Action Bar: Tambah ke Keranjang & Beli Sekarang ----
           Container(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
             decoration: BoxDecoration(
@@ -529,57 +558,60 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             child: SafeArea(
               top: false,
               child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _addToCart,
-                    icon: const Icon(Icons.shopping_cart_outlined, size: 18),
-                    label: const Text('Tambah ke Keranjang'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      foregroundColor: _DetailColors.outlineTeal,
-                      side: const BorderSide(color: _DetailColors.outlineTeal),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _directCheckout,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _DetailColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                    ),
-                    child: const Text(
-                      'Beli Sekarang',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                children: [
+                  // Tombol Tambah ke Keranjang
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _addToCart,
+                      icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+                      label: const Text('Tambah ke Keranjang'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        foregroundColor: _DetailColors.outlineTeal,
+                        side: const BorderSide(color: _DetailColors.outlineTeal),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  // Tombol Beli Sekarang (Direct Checkout)
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _directCheckout,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _DetailColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                      ),
+                      child: const Text(
+                        'Beli Sekarang',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
           ),
         ],
       ),
     );
   }
 
+  /// Membuat tombol ikon melingkar dengan latar belakang putih transparan (overlay tombol back, share, wishlist).
   Widget _circleIconButton({
     required IconData icon,
     required VoidCallback onTap,
@@ -599,6 +631,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
+  /// Membuat tombol bundar stepper tambah/kurang kuantitas belanjaan.
   Widget _stepperButton({required IconData icon, VoidCallback? onTap}) {
     final isDisabled = onTap == null;
     return GestureDetector(

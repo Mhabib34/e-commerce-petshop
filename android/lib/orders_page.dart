@@ -5,6 +5,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
 import 'order_detail_page.dart';
 
+/// Halaman Daftar Pesanan (OrdersPage) untuk menampilkan riwayat transaksi belanja milik pengguna.
+/// Halaman ini mendukung:
+/// - Filter pesanan berdasarkan status transaksi (Semua, Pending, Diproses, Selesai) menggunakan bilah tab.
+/// - Pull-to-refresh untuk memuat ulang riwayat pesanan terbaru.
+/// - Aksi kontekstual dinamis berdasarkan status order (misal: "Bayar Sekarang" untuk status PENDING).
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
 
@@ -13,17 +18,19 @@ class OrdersPage extends StatefulWidget {
 }
 
 class _OrdersPageState extends State<OrdersPage> {
+  // Palet warna khusus halaman Daftar Pesanan
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
 
   final Dio _dio = ApiConstants.getDio();
-  List<dynamic> _orders = [];
+  List<dynamic> _orders = []; // Menyimpan riwayat daftar pesanan dari server
   bool _isLoading = true;
   String _errorMessage = '';
 
-  // null = tab "Semua"
+  // Status pesanan yang dipilih untuk filter (null = "Semua" status)
   String? _selectedStatus;
 
+  // Metadata tab penyeleksi status transaksi
   final List<Map<String, String?>> _tabs = const [
     {'label': 'Semua', 'value': null},
     {'label': 'Pending', 'value': 'PENDING'},
@@ -34,14 +41,16 @@ class _OrdersPageState extends State<OrdersPage> {
   @override
   void initState() {
     super.initState();
-    _fetchOrders();
+    _fetchOrders(); // Ambil riwayat pesanan saat halaman diinisialisasi
   }
 
+  /// Mengambil token JWT dari SharedPreferences.
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('jwt_token');
   }
 
+  /// Memuat daftar pesanan dari API dengan parameter query filter status transaksi.
   Future<void> _fetchOrders() async {
     setState(() {
       _isLoading = true;
@@ -77,14 +86,16 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  /// Dipanggil saat salah satu tab filter status ditekan.
   void _onTabSelected(String? status) {
     if (_selectedStatus == status) return;
     setState(() {
-      _selectedStatus = status;
+      _selectedStatus = status; // Update status filter aktif
     });
-    _fetchOrders();
+    _fetchOrders(); // Muat ulang data pesanan berdasarkan filter baru
   }
 
+  /// Membuka halaman Detail Pesanan berdasarkan ID transaksi.
   void _openDetail(String orderId) {
     Navigator.push(
       context,
@@ -94,18 +105,18 @@ class _OrdersPageState extends State<OrdersPage> {
     );
   }
 
+  /// Mendapatkan URL gambar produk dari backend.
   String _getImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.isEmpty) return '';
-    // Kalau backend sudah kirim full URL (http://... atau https://...), pakai apa adanya
     if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
       return rawPath;
     }
     final serverUrl = ApiConstants.baseUrl.replaceAll('/api', '');
-    // Kalau rawPath sudah diawali '/' (misal "/uploads/nama.png"), jangan tambah "/uploads/" lagi
     final path = rawPath.startsWith('/') ? rawPath : '/uploads/$rawPath';
     return '$serverUrl$path';
   }
 
+  /// Memformat angka harga ke format Rupiah.
   String _formatRupiah(dynamic value) {
     final parsed = double.tryParse(value.toString()) ?? 0;
     final intValue = parsed.round();
@@ -119,21 +130,14 @@ class _OrdersPageState extends State<OrdersPage> {
     return 'Rp ${buffer.toString()}';
   }
 
+  // Nama-nama bulan terjemahan Bahasa Indonesia untuk format tanggal
   static const List<String> _monthsId = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
   ];
 
+  /// Memformat waktu ISO string dari backend menjadi format waktu Indonesia.
+  /// Contoh: "2026-07-20T12:00:00.000Z" menjadi "20 Jul 2026, 19:00"
   String _formatDate(String? isoString) {
     if (isoString == null) return '-';
     try {
@@ -148,6 +152,7 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  /// Menentukan warna latar belakang dan teks lencana (badge) status transaksi.
   Map<String, Color> _statusColors(String status) {
     switch (status) {
       case 'PENDING':
@@ -161,9 +166,11 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  /// Membuat tombol aksi kontekstual berdasarkan status transaksi saat ini.
   Widget _buildActionButton(String status, String orderId) {
     switch (status) {
       case 'PENDING':
+        // Jika pembayaran tertunda, tampilkan tombol primer untuk membayar
         return ElevatedButton(
           onPressed: () => _openDetail(orderId),
           style: ElevatedButton.styleFrom(
@@ -181,6 +188,7 @@ class _OrdersPageState extends State<OrdersPage> {
           ),
         );
       case 'DIPROSES':
+        // Jika sedang diproses, tampilkan tombol melacak pesanan
         return OutlinedButton(
           onPressed: () => _openDetail(orderId),
           style: OutlinedButton.styleFrom(
@@ -196,8 +204,8 @@ class _OrdersPageState extends State<OrdersPage> {
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
           ),
         );
-
       default:
+        // Default tombol lihat detail rincian belanja
         return OutlinedButton(
           onPressed: () => _openDetail(orderId),
           child: const Text('Lihat Detail'),
@@ -205,6 +213,7 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  /// Membuat kartu widget baris pesanan tunggal.
   Widget _buildOrderCard(dynamic order) {
     final status = order['status']?.toString() ?? '';
     final colors = _statusColors(status);
@@ -214,9 +223,6 @@ class _OrdersPageState extends State<OrdersPage> {
     final product = variant['product'] ?? {};
     final imageUrl = _getImageUrl(product['imageUrl']?.toString());
     final orderId = order['id']?.toString() ?? '';
-    debugPrint(
-      'Order $orderId -> product.imageUrl raw: ${product['imageUrl']}, computed url: $imageUrl',
-    );
 
     return GestureDetector(
       onTap: () => _openDetail(orderId),
@@ -240,6 +246,7 @@ class _OrdersPageState extends State<OrdersPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Gambar produk pertama dari pesanan
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
@@ -273,10 +280,13 @@ class _OrdersPageState extends State<OrdersPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
+                
+                // Ringkasan Teks Detail Pesanan
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Waktu pembuatan transaksi terformat
                       Text(
                         _formatDate(order['createdAt']?.toString()),
                         style: TextStyle(
@@ -285,6 +295,7 @@ class _OrdersPageState extends State<OrdersPage> {
                         ),
                       ),
                       const SizedBox(height: 2),
+                      // Nama produk pertama
                       Text(
                         product['name']?.toString() ?? 'No Name',
                         style: const TextStyle(
@@ -294,6 +305,7 @@ class _OrdersPageState extends State<OrdersPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      // Jumlah jenis item belanjaan
                       Text(
                         '${items.length} item${items.length > 1 ? 's' : ''}',
                         style: TextStyle(
@@ -304,6 +316,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     ],
                   ),
                 ),
+                // Lencana/Badge Status Pemesanan
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -327,6 +340,8 @@ class _OrdersPageState extends State<OrdersPage> {
             const SizedBox(height: 12),
             const Divider(height: 1),
             const SizedBox(height: 12),
+            
+            // Info Total Biaya dan Tombol Aksi di bagian bawah kartu
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -381,6 +396,7 @@ class _OrdersPageState extends State<OrdersPage> {
       ),
       body: Column(
         children: [
+          // Horisontal filter tab list bar
           SizedBox(
             height: 44,
             child: ListView.separated(
@@ -419,6 +435,7 @@ class _OrdersPageState extends State<OrdersPage> {
             ),
           ),
           const SizedBox(height: 12),
+          // List item pesanan atau loader
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())

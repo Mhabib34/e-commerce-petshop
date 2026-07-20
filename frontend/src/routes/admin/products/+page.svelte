@@ -8,18 +8,25 @@
 	import { toast } from 'svelte-sonner';
 	import { untrack } from 'svelte';
 	import { PUBLIC_APP_NAME } from '$env/static/public';
-	
+
 	// Import Components
 	import ProductTable from '$lib/components/organisms/ProductTable.svelte';
 	import ProductForm from '$lib/components/organisms/ProductForm.svelte';
 	import Pagination from '$lib/components/molecules/Pagination.svelte';
 
-	import { Plus, Search, ChevronDown, ClipboardList, AlertTriangle, TrendingUp } from 'lucide-svelte';
+	import {
+		Plus,
+		Search,
+		ChevronDown,
+		ClipboardList,
+		AlertTriangle,
+		TrendingUp
+	} from 'lucide-svelte';
 
-	// Query params
+	// Menginisialisasi state parameter pencarian dari query params URL
 	let search = $state(page.url.searchParams.get('q') || '');
 
-	// Sync local search when URL changes
+	// Menyelaraskan pencarian lokal dan membuka form secara otomatis jika diarahkan oleh event luar (URL actions)
 	$effect(() => {
 		const q = page.url.searchParams.get('q') || '';
 		if (q !== untrack(() => search)) {
@@ -28,6 +35,7 @@
 
 		const action = page.url.searchParams.get('action');
 		if (action === 'create' && !untrack(() => showForm)) {
+			// Bersihkan parameter agar tidak memicu modal terus menerus saat reload
 			const url = new URL(window.location.href);
 			url.searchParams.delete('action');
 			window.history.replaceState({}, '', url);
@@ -39,34 +47,42 @@
 	let currentPage = $state(1);
 	const limit = 10;
 
+	// Query asinkron untuk memuat data list produk ter-paginasi dan ter-filter
 	const productsQuery = useProducts(() => ({
 		search: search || undefined,
 		categoryId: categoryFilter || undefined,
 		page: currentPage,
 		limit
 	}));
+
+	// Query memuat daftar kategori untuk dropdown filter & form
 	const categoriesQuery = useCategories();
 
+	// Mutations handler
 	const createMutation = useCreateProduct();
 	const updateMutation = useUpdateProduct();
 	const deleteMutation = useDeleteProduct();
 
-	// Form state
+	// State modal form dialog produk
 	let showForm = $state(false);
 	let editingProduct = $state<ProductListItem | null>(null);
 
+	// Membuka modal tambah produk baru
 	function openCreateForm() {
 		editingProduct = null;
 		showForm = true;
 	}
 
+	// Membuka modal edit produk terpilih
 	function openEditForm(product: ProductListItem) {
 		editingProduct = product;
 		showForm = true;
 	}
 
+	// Menangani pengiriman data form produk baru / pembaruan via FormData
 	function handleSubmit(fd: FormData) {
 		if (editingProduct) {
+			// Update mode
 			updateMutation.mutate(
 				{ id: editingProduct.id, formData: fd },
 				{
@@ -80,6 +96,7 @@
 				}
 			);
 		} else {
+			// Create mode
 			createMutation.mutate(fd, {
 				onSuccess: () => {
 					toast.success('Produk berhasil ditambahkan');
@@ -92,6 +109,7 @@
 		}
 	}
 
+	// Menampilkan dialog popup konfirmasi sebelum menghapus produk
 	function handleDelete(id: string) {
 		toast('Konfirmasi Hapus', {
 			description: 'Yakin ingin menghapus produk ini?',
@@ -116,10 +134,12 @@
 		});
 	}
 
+	// Data reaktif hasil fetch dari query
 	let products = $derived<ProductListItem[]>(productsQuery.data?.data ?? []);
 	let meta = $derived(productsQuery.data?.meta);
 	let categories = $derived<Category[]>(categoriesQuery.data?.data ?? []);
 
+	// Mendengarkan event global browser untuk membuka form tambah produk
 	$effect(() => {
 		const handleOpenAdd = () => openCreateForm();
 		window.addEventListener('open-add-product', handleOpenAdd);
@@ -146,7 +166,9 @@
 	</div>
 
 	<!-- Product Table Container -->
-	<div class="bg-white rounded-3xl p-8 shadow-[0_2px_20px_-10px_rgba(0,0,0,0.05)] border border-gray-100">
+	<div
+		class="bg-white rounded-3xl p-8 shadow-[0_2px_20px_-10px_rgba(0,0,0,0.05)] border border-gray-100"
+	>
 		<!-- Toolbar / Search -->
 		<div class="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
 			<div class="flex items-center gap-4">
@@ -182,11 +204,11 @@
 			</div>
 		</div>
 
-		<ProductTable 
-			{products} 
-			isLoading={productsQuery.isLoading} 
-			onEdit={openEditForm} 
-			onDelete={handleDelete} 
+		<ProductTable
+			{products}
+			isLoading={productsQuery.isLoading}
+			onEdit={openEditForm}
+			onDelete={handleDelete}
 		/>
 
 		<Pagination {meta} bind:currentPage />
@@ -194,8 +216,12 @@
 		{#if !productsQuery.isLoading && products.length > 0}
 			<!-- Summary Cards -->
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
-				<div class="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-5 shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)]">
-					<div class="w-14 h-14 rounded-full bg-[#A7F3D0] text-teal-700 flex items-center justify-center shrink-0">
+				<div
+					class="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-5 shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)]"
+				>
+					<div
+						class="w-14 h-14 rounded-full bg-[#A7F3D0] text-teal-700 flex items-center justify-center shrink-0"
+					>
 						<ClipboardList size={28} />
 					</div>
 					<div>
@@ -203,8 +229,12 @@
 						<p class="text-2xl font-bold text-gray-800">{meta?.total ?? 0}</p>
 					</div>
 				</div>
-				<div class="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-5 shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)]">
-					<div class="w-14 h-14 rounded-full bg-[#FECACA] text-red-700 flex items-center justify-center shrink-0">
+				<div
+					class="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-5 shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)]"
+				>
+					<div
+						class="w-14 h-14 rounded-full bg-[#FECACA] text-red-700 flex items-center justify-center shrink-0"
+					>
 						<AlertTriangle size={28} />
 					</div>
 					<div>
@@ -214,8 +244,12 @@
 						</p>
 					</div>
 				</div>
-				<div class="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-5 shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)]">
-					<div class="w-14 h-14 rounded-full bg-[#D4AF37] text-white flex items-center justify-center shrink-0">
+				<div
+					class="bg-white border border-gray-100 rounded-3xl p-6 flex items-center gap-5 shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)]"
+				>
+					<div
+						class="w-14 h-14 rounded-full bg-[#D4AF37] text-white flex items-center justify-center shrink-0"
+					>
 						<TrendingUp size={28} />
 					</div>
 					<div>
@@ -227,11 +261,11 @@
 		{/if}
 	</div>
 
-	<ProductForm 
-		bind:showForm 
-		{editingProduct} 
-		{categories} 
-		onSubmit={handleSubmit} 
-		isPending={createMutation.isPending || updateMutation.isPending} 
+	<ProductForm
+		bind:showForm
+		{editingProduct}
+		{categories}
+		onSubmit={handleSubmit}
+		isPending={createMutation.isPending || updateMutation.isPending}
 	/>
 </div>

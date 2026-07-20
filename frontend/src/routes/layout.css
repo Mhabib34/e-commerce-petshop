@@ -3,12 +3,12 @@
 @plugin '@tailwindcss/typography';
 
 @theme {
-  --color-primary: #8B2E2E;
-  --color-primary-hover: #7A2828;
-  --color-primary-light: #D4634E;
-  --color-petshop-bg: #FFF5EE;
-  --color-petshop-card: #FFFFFF;
-  --color-petshop-accent: #F07B5F;
-  --color-petshop-peach: #FDEBD6;
-  --font-sans: 'Nunito', system-ui, sans-serif;
+	--color-primary: #8b2e2e;
+	--color-primary-hover: #7a2828;
+	--color-primary-light: #d4634e;
+	--color-petshop-bg: #fff5ee;
+	--color-petshop-card: #ffffff;
+	--color-petshop-accent: #f07b5f;
+	--color-petshop-peach: #fdebd6;
+	--font-sans: 'Nunito', system-ui, sans-serif;
 }

@@ -5,26 +5,29 @@ import { authorize } from "../../middlewares/authorize.ts";
 
 export const orderRoutes = Router();
 
-// Customer routes
+// Rute untuk peran CUSTOMER (Pembeli)
+// Endpoint mengambil daftar riwayat pesanan milik sendiri
 orderRoutes.get(
   "/",
   authenticate,
   authorize("CUSTOMER"),
   orderController.getMyOrders
 );
+// Endpoint checkout belanja (membuat pesanan dari item keranjang)
 orderRoutes.post(
   "/",
   authenticate,
   authorize("CUSTOMER"),
   orderController.checkout
 );
-// Direct checkout — beli langsung tanpa masuk keranjang
+// Endpoint beli langsung (checkout langsung satu produk tanpa melalui keranjang)
 orderRoutes.post(
   "/direct",
   authenticate,
   authorize("CUSTOMER"),
   orderController.directCheckout
 );
+// Endpoint mengambil detail pesanan berdasarkan ID transaksi
 orderRoutes.get(
   "/:id",
   authenticate,

@@ -2,11 +2,13 @@ import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { dashboardService } from "./dashboard.service.ts";
 
+// Skema validasi pembaruan status pesanan oleh admin via dashboard
 const updateStatusSchema = z.object({
   status: z.enum(["PENDING", "DIPROSES", "SELESAI"]),
 });
 
 export const dashboardController = {
+  // Menangani permintaan statistik ringkasan dashboard (revenue, total customer dll) berdasarkan periode
   async getDashboard(req: Request, res: Response, next: NextFunction) {
     try {
       const period = (req.query["period"] as string) ?? "7d";
@@ -17,6 +19,7 @@ export const dashboardController = {
     }
   },
 
+  // Menangani penarikan seluruh riwayat pesanan (dengan paginasi, filter status & tanggal)
   async getAllOrders(req: Request, res: Response, next: NextFunction) {
     try {
       const { status, date, page, limit } = req.query as Record<string, string>;
@@ -32,6 +35,7 @@ export const dashboardController = {
     }
   },
 
+  // Menangani pembaruan status pesanan tertentu berdasarkan ID transaksi oleh admin
   async updateOrderStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params["id"] as string;

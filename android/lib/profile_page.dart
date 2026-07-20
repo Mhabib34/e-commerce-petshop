@@ -6,6 +6,12 @@ import 'core/utils/app_toast.dart';
 import 'orders_page.dart';
 import 'login.dart';
 
+/// Halaman Profil (ProfilePage) untuk menampilkan informasi pengguna saat ini.
+/// Halaman ini mendukung:
+/// - Memuat informasi detail profil (Nama, Email, dan Alamat) dari backend.
+/// - Melakukan perubahan/pembaruan alamat secara langsung (Edit Alamat).
+/// - Riwayat navigasi menu pesanan.
+/// - Fitur Keluar (Logout) yang membersihkan sesi penyimpanan token JWT.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -14,25 +20,28 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  // Palet warna khusus halaman Profil
   static const _primaryColor = Color(0xFFF16453);
   static const _bgColor = Color(0xFFFDF1E7);
 
   final Dio _dio = ApiConstants.getDio();
-  Map<String, dynamic>? _user;
+  Map<String, dynamic>? _user; // Menyimpan data user dari API
   bool _isLoading = true;
   String _errorMessage = '';
 
   @override
   void initState() {
     super.initState();
-    _fetchProfile();
+    _fetchProfile(); // Ambil detail profil saat halaman dibuka
   }
 
+  /// Mengambil token JWT dari SharedPreferences.
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('jwt_token');
   }
 
+  /// Memuat data profil pengguna saat ini dari API endpoint '/auth/me'.
   Future<void> _fetchProfile() async {
     setState(() {
       _isLoading = true;
@@ -63,13 +72,16 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  /// Helper dekoratif untuk menampilkan info fitur masa depan.
   void _showComingSoon(String feature) {
     AppToast.info(context, '$feature segera hadir');
   }
 
+  /// Mengirim request pembaruan data alamat pengiriman ke server backend.
   Future<void> _updateAddress(String newAddress) async {
     try {
       final token = await _getToken();
+      // Mengirim request PUT ke endpoint '/auth/profile'
       final response = await _dio.put(
         '${ApiConstants.baseUrl}/auth/profile',
         options: Options(headers: {'Authorization': 'Bearer $token'}),
@@ -78,7 +90,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
       if (response.statusCode == 200 && response.data['success'] == true) {
         setState(() {
-          _user = response.data['data'];
+          _user = response.data['data']; // Perbarui profil data lokal dengan respons baru
         });
         if (mounted) {
           AppToast.success(context, 'Alamat berhasil disimpan');
@@ -93,6 +105,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  /// Menampilkan dialog popup form pengisian/pengeditan alamat lengkap.
   void _showAddressDialog() {
     final TextEditingController addressController = TextEditingController(
       text: _user?['address']?.toString() ?? '',
@@ -130,6 +143,9 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// Memproses aksi keluar (logout) pengguna.
+  /// Menampilkan konfirmasi, menghapus JWT token dari penyimpanan lokal,
+  /// dan mengarahkan kembali ke halaman login.
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -151,10 +167,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
     if (confirmed != true) return;
 
+    // Hapus JWT token dari penyimpanan SharedPreferences
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('jwt_token');
 
     if (!mounted) return;
+    
+    // Arahkan kembali ke halaman login dan hapus seluruh tumpukan navigasi dashboard
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (context) => const LoginPage()),
       (route) => false,
@@ -176,6 +195,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// Membuat header bar atas halaman profil.
   Widget _buildTopBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -210,6 +230,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// Membuat item menu baris dengan ikon khusus dan aksi tap navigasi.
   Widget _buildMenuItem({
     required IconData icon,
     required Color iconBg,
@@ -255,6 +276,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// Membuat visual utama layout profil (Avatar, informasi info user, card menu list, tombol logout).
   Widget _buildContent() {
     final name = _user?['name']?.toString() ?? '-';
     final email = _user?['email']?.toString() ?? '-';
@@ -266,7 +288,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _buildTopBar(),
         const SizedBox(height: 8),
 
-        // Avatar besar (placeholder, tanpa icon kamera)
+        // Avatar foto profil besar
         Center(
           child: Container(
             width: 110,
@@ -308,7 +330,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
         const SizedBox(height: 24),
 
-        // Menu card
+        // Menu card rute navigasi riwayat pesanan dan edit alamat tersimpan
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
@@ -354,7 +376,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
         const SizedBox(height: 20),
 
-        // Tombol Keluar
+        // Tombol Keluar (Logout)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: OutlinedButton.icon(
