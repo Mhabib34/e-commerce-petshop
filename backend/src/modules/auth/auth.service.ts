@@ -12,7 +12,7 @@ export const authService = {
     // Validasi apakah email yang didaftarkan sudah terpakai
     const existing = await authRepository.findByEmail(body.email);
     if (existing) {
-      throw new ValidationError("Email already registered");
+      throw new ValidationError("Email sudah terdaftar");
     }
 
     // Mengamankan password user menggunakan salt hashing bcrypt
@@ -37,13 +37,13 @@ export const authService = {
     // Temukan user berdasarkan alamat email
     const user = await authRepository.findByEmail(body.email);
     if (!user) {
-      throw new UnauthorizedError("Invalid email or password");
+      throw new UnauthorizedError("Username atau password salah");
     }
 
     // Bandingkan password mentah dengan password terenkripsi di database
     const isMatch = await bcrypt.compare(body.password, user.password);
     if (!isMatch) {
-      throw new UnauthorizedError("Invalid email or password");
+      throw new UnauthorizedError("Username atau password salah");
     }
 
     // Buat token JWT baru setelah login berhasil
@@ -70,7 +70,7 @@ export const authService = {
   async me(userId: string) {
     const user = await authRepository.findById(userId);
     if (!user) {
-      throw new UnauthorizedError("User not found");
+      throw new UnauthorizedError("Pengguna tidak ditemukan");
     }
     return user;
   },
@@ -79,7 +79,7 @@ export const authService = {
   async updateProfile(userId: string, data: { name?: string; phone?: string; address?: string }) {
     const user = await authRepository.findById(userId);
     if (!user) {
-      throw new UnauthorizedError("User not found");
+      throw new UnauthorizedError("Pengguna tidak ditemukan");
     }
     return authRepository.updateProfile(userId, data);
   },

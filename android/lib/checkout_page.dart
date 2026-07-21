@@ -6,6 +6,7 @@ import 'core/constants/api_constants.dart';
 import 'core/cart_notifier.dart';
 import 'core/utils/app_toast.dart';
 import 'success_checkout_page.dart';
+import 'payment_page.dart';
 
 /// Halaman Checkout untuk melakukan finalisasi pemesanan produk.
 /// Halaman ini mendukung:
@@ -262,13 +263,42 @@ class _CheckoutPageState extends State<CheckoutPage> {
         CartNotifier.instance.refresh();
 
         if (mounted) {
-          // Arahkan ke halaman Sukses Checkout
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const SuccessCheckoutPage(),
-            ),
-          );
+          final createdOrder = response.data['data'];
+          if (backendPaymentMethod != 'COD') {
+            // E-Wallet flow: ke halaman pembayaran dulu
+            final payResult = await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => PaymentPage(order: createdOrder),
+              ),
+            );
+            
+            if (payResult == true) {
+              if (mounted) {
+                // Pembayaran sukses, masuk ke halaman sukses checkout
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const SuccessCheckoutPage(),
+                  ),
+                );
+              }
+            } else {
+              if (mounted) {
+                // Pembayaran tidak selesai, tutup halaman checkout
+                Navigator.pop(context);
+                AppToast.info(context, 'Pesanan dibuat. Silakan selesaikan pembayaran di menu Pesanan.');
+              }
+            }
+          } else {
+            // COD flow: langsung ke halaman sukses checkout
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const SuccessCheckoutPage(),
+              ),
+            );
+          }
         }
       } else {
         throw Exception(response.data['message'] ?? 'Gagal membuat pesanan');

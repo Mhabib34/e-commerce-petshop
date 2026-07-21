@@ -4,7 +4,7 @@ import { dashboardService } from "./dashboard.service.ts";
 
 // Skema validasi pembaruan status pesanan oleh admin via dashboard
 const updateStatusSchema = z.object({
-  status: z.enum(["PENDING", "DIPROSES", "SELESAI"]),
+  status: z.enum(["PENDING", "DIPROSES", "SELESAI", "DIBATALKAN"]),
 });
 
 export const dashboardController = {

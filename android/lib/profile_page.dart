@@ -5,6 +5,7 @@ import 'core/constants/api_constants.dart';
 import 'core/utils/app_toast.dart';
 import 'orders_page.dart';
 import 'login.dart';
+import 'wishlist_page.dart';
 
 /// Halaman Profil (ProfilePage) untuk menampilkan informasi pengguna saat ini.
 /// Halaman ini mendukung:
@@ -368,6 +369,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   iconColor: const Color(0xFF15746A),
                   label: 'Alamat Tersimpan',
                   onTap: _showAddressDialog,
+                ),
+                _buildMenuItem(
+                  icon: Icons.favorite_border_rounded,
+                  iconBg: const Color(0xFFFDE8E8),
+                  iconColor: const Color(0xFFD9534F),
+                  label: 'Wishlist Saya',
+                  showDivider: false,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const WishlistPage(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

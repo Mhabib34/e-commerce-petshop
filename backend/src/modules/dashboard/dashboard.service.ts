@@ -43,7 +43,7 @@ export const dashboardService = {
   // Memperbarui status pesanan dari panel admin dashboard
   async updateOrderStatus(
     orderId: string,
-    status: "PENDING" | "DIPROSES" | "SELESAI"
+    status: "PENDING" | "DIPROSES" | "SELESAI" | "DIBATALKAN"
   ) {
     // Menggunakan impor dinamis (dynamic import) untuk memanggil orderService.
     // Pola ini krusial untuk mencegah terjadinya dependensi sirkular (circular dependency) di Node.js/TypeScript.

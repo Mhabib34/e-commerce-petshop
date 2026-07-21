@@ -108,7 +108,7 @@ export const orderRepository = {
   },
 
   // Memperbarui status pesanan di database
-  async updateStatus(id: string, status: "PENDING" | "DIPROSES" | "SELESAI") {
+  async updateStatus(id: string, status: "PENDING" | "DIPROSES" | "SELESAI" | "DIBATALKAN") {
     return prisma.order.update({
       where: { id },
       data: { status },

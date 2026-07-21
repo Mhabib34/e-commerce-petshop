@@ -12,12 +12,12 @@ export interface DirectCheckoutBody {
 }
 
 export interface OrderQuery {
-  status?: "PENDING" | "DIPROSES" | "SELESAI";
+  status?: "PENDING" | "DIPROSES" | "SELESAI" | "DIBATALKAN";
   date?: string;
   page?: number;
   limit?: number;
 }
 
 export interface UpdateOrderStatusBody {
-  status: "PENDING" | "DIPROSES" | "SELESAI";
+  status: "PENDING" | "DIPROSES" | "SELESAI" | "DIBATALKAN";
 }

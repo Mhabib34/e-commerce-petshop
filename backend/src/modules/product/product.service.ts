@@ -28,25 +28,25 @@ export const productService = {
   // Mengambil satu data produk dan melempar NotFoundError jika tidak ada
   async getById(id: string) {
     const product = await productRepository.findById(id);
-    if (!product) throw new NotFoundError("Product not found");
+    if (!product) throw new NotFoundError("Produk tidak ditemukan");
     return product;
   },
 
   // Logika bisnis membuat produk baru dengan validasi kategori
   async create(body: CreateProductBody, imageUrl?: string) {
     const category = await categoryRepository.findById(body.categoryId);
-    if (!category) throw new NotFoundError("Category not found");
+    if (!category) throw new NotFoundError("Kategori tidak ditemukan");
     return productRepository.create(body, imageUrl);
   },
 
   // Logika bisnis memperbarui produk
   async update(id: string, body: UpdateProductBody, imageUrl?: string) {
     const product = await productRepository.findById(id);
-    if (!product) throw new NotFoundError("Product not found");
+    if (!product) throw new NotFoundError("Produk tidak ditemukan");
 
     if (body.categoryId) {
       const category = await categoryRepository.findById(body.categoryId);
-      if (!category) throw new NotFoundError("Category not found");
+      if (!category) throw new NotFoundError("Kategori tidak ditemukan");
     }
 
     // Jika mengunggah gambar baru, hapus gambar lama dari filesystem lokal server untuk menghemat ruang
@@ -69,7 +69,7 @@ export const productService = {
   // Logika bisnis menghapus produk
   async delete(id: string) {
     const product = await productRepository.findById(id);
-    if (!product) throw new NotFoundError("Product not found");
+    if (!product) throw new NotFoundError("Produk tidak ditemukan");
 
     await productRepository.delete(id);
   },

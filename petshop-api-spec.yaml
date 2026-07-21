@@ -347,7 +347,7 @@ components:
     # ── Order ──
     OrderStatus:
       type: string
-      enum: [PENDING, DIPROSES, SELESAI]
+      enum: [PENDING, DIPROSES, SELESAI, DIBATALKAN]
 
     PaymentMethod:
       type: string
@@ -1303,6 +1303,291 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /orders/{id}/pay:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    post:
+      tags: [Orders]
+      summary: Bayar pesanan menggunakan e-wallet (Customer)
+      description: Mengubah status pesanan dari PENDING menjadi DIPROSES setelah pembayaran berhasil.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pembayaran berhasil dan status pesanan diupdate
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Pembayaran berhasil"
+                  data:
+                    $ref: '#/components/schemas/Order'
+        '400':
+          description: Validasi gagal (misal metode pembayaran COD, status bukan PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Pesanan bukan milik user ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /orders/{id}/cancel:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    post:
+      tags: [Orders]
+      summary: Batalkan pesanan (Customer)
+      description: Mengubah status pesanan dari PENDING menjadi DIBATALKAN dan mengembalikan stok produk yang dipesan.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pesanan berhasil dibatalkan dan stok dikembalikan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Pesanan berhasil dibatalkan"
+                  data:
+                    $ref: '#/components/schemas/Order'
+        '400':
+          description: Validasi gagal (misal pesanan bukan status PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Pesanan bukan milik user ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /orders/{id}/payment-method:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    put:
+      tags: [Orders]
+      summary: Ubah metode pembayaran pesanan (Customer)
+      description: Mengubah metode pembayaran pesanan PENDING (sebelum kedaluwarsa 15 menit).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentMethod]
+              properties:
+                paymentMethod:
+                  $ref: '#/components/schemas/PaymentMethod'
+      responses:
+        '200':
+          description: Metode pembayaran berhasil diubah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Metode pembayaran berhasil diubah"
+                  data:
+                    $ref: '#/components/schemas/Order'
+        '400':
+          description: Validasi gagal (misal pesanan bukan status PENDING atau sudah kedaluwarsa)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Pesanan bukan milik user ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /wishlist:
+    get:
+      tags: [Wishlist]
+      summary: Get all wishlisted products (Customer)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of wishlisted products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Wishlist]
+      summary: Add a product to wishlist (Customer)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId]
+              properties:
+                productId:
+                  type: string
+                  format: uuid
+                  example: "40e6215d-b5c6-4896-987c-f30f3678f608"
+      responses:
+        '201':
+          description: Product added to wishlist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Berhasil ditambahkan ke wishlist"
+        '400':
+          description: Validasi gagal (misal sudah di-wishlist)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /wishlist/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [Wishlist]
+      summary: Remove a product from wishlist (Customer)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Product removed from wishlist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Berhasil dihapus dari wishlist"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /wishlist/check/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Wishlist]
+      summary: Check if a product is in customer wishlist
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Status of product in wishlist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      isWishlisted:
+                        type: boolean
+                        example: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   # ══════════════════════════
   # ADMIN — ORDERS

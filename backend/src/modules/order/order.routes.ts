@@ -34,3 +34,25 @@ orderRoutes.get(
   authorize("CUSTOMER"),
   orderController.getMyOrderById
 );
+// Endpoint melakukan simulasi pembayaran pesanan (e-wallet) oleh customer
+orderRoutes.post(
+  "/:id/pay",
+  authenticate,
+  authorize("CUSTOMER"),
+  orderController.payOrder
+);
+// Endpoint membatalkan pesanan oleh customer
+orderRoutes.post(
+  "/:id/cancel",
+  authenticate,
+  authorize("CUSTOMER"),
+  orderController.cancelOrder
+);
+
+// Endpoint mengubah metode pembayaran pesanan oleh customer
+orderRoutes.put(
+  "/:id/payment-method",
+  authenticate,
+  authorize("CUSTOMER"),
+  orderController.updatePaymentMethod
+);

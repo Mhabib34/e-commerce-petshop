@@ -19,7 +19,7 @@ const directCheckoutSchema = z.object({
 
 // Skema validasi pembaruan status pesanan (oleh admin)
 const updateStatusSchema = z.object({
-  status: z.enum(["PENDING", "DIPROSES", "SELESAI"]),
+  status: z.enum(["PENDING", "DIPROSES", "SELESAI", "DIBATALKAN"]),
 });
 
 export const orderController = {
@@ -96,6 +96,40 @@ export const orderController = {
       const body = updateStatusSchema.parse(req.body);
       const data = await orderService.updateStatus(id, body);
       res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  // Menangani pembayaran pesanan oleh customer
+  async payOrder(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = req.params["id"] as string;
+      const data = await orderService.payOrder(req.user!.userId, id);
+      res.json({ success: true, message: "Pembayaran berhasil", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  // Menangani pembatalan pesanan oleh customer
+  async cancelOrder(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = req.params["id"] as string;
+      const data = await orderService.cancelOrder(req.user!.userId, id);
+      res.json({ success: true, message: "Pesanan berhasil dibatalkan", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  // Menangani perubahan metode pembayaran pesanan oleh customer
+  async updatePaymentMethod(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = req.params["id"] as string;
+      const { paymentMethod } = req.body;
+      const data = await orderService.updatePaymentMethod(req.user!.userId, id, paymentMethod);
+      res.json({ success: true, message: "Metode pembayaran berhasil diubah", data });
     } catch (err) {
       next(err);
     }

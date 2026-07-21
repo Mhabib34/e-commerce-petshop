@@ -51,6 +51,94 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     if (variants != null && variants is List && variants.isNotEmpty) {
       _selectedVariantId = variants[0]['id'].toString();
     }
+
+    _checkWishlistStatus();
+  }
+
+  /// Memeriksa apakah produk ini sudah masuk wishlist user atau belum
+  Future<void> _checkWishlistStatus() async {
+    try {
+      final token = await _getToken();
+      if (token == null) return;
+
+      final productId = _product?['id']?.toString();
+      if (productId == null) return;
+
+      final response = await _dio.get(
+        '${ApiConstants.baseUrl}/wishlist/check/$productId',
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        if (mounted) {
+          setState(() {
+            _isWishlisted = response.data['data']['isWishlisted'] ?? false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error checking wishlist status: $e');
+    }
+  }
+
+  /// Menambah atau menghapus produk dari wishlist
+  Future<void> _toggleWishlist() async {
+    final token = await _getToken();
+    if (token == null) {
+      if (mounted) {
+        AppToast.warning(context, 'Anda harus login terlebih dahulu');
+      }
+      return;
+    }
+
+    final productId = _product?['id']?.toString();
+    if (productId == null) return;
+
+    final wasWishlisted = _isWishlisted;
+
+    // Tampilan UI optimistik
+    setState(() {
+      _isWishlisted = !wasWishlisted;
+    });
+
+    try {
+      if (wasWishlisted) {
+        final response = await _dio.delete(
+          '${ApiConstants.baseUrl}/wishlist/$productId',
+          options: Options(headers: {'Authorization': 'Bearer $token'}),
+        );
+
+        if (response.statusCode == 200 && response.data['success'] == true) {
+          if (mounted) {
+            AppToast.success(context, 'Dihapus dari wishlist');
+          }
+        } else {
+          throw Exception();
+        }
+      } else {
+        final response = await _dio.post(
+          '${ApiConstants.baseUrl}/wishlist',
+          options: Options(headers: {'Authorization': 'Bearer $token'}),
+          data: {'productId': productId},
+        );
+
+        if ((response.statusCode == 200 || response.statusCode == 201) && response.data['success'] == true) {
+          if (mounted) {
+            AppToast.success(context, 'Ditambahkan ke wishlist');
+          }
+        } else {
+          throw Exception();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error toggling wishlist: $e');
+      if (mounted) {
+        setState(() {
+          _isWishlisted = wasWishlisted;
+        });
+        AppToast.error(context, 'Gagal memperbarui wishlist');
+      }
+    }
   }
 
   /// Mengambil token JWT pengguna dari SharedPreferences.
@@ -248,7 +336,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   Stack(
                     children: [
                       Container(
-                        height: 300,
+                        height: 420,
                         width: double.infinity,
                         color: Colors.grey[200],
                         child: imageUrl.isNotEmpty
@@ -298,11 +386,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                     iconColor: _isWishlisted
                                         ? _DetailColors.primary
                                         : Colors.black87,
-                                    onTap: () {
-                                      setState(() {
-                                        _isWishlisted = !_isWishlisted;
-                                      });
-                                    },
+                                    onTap: _toggleWishlist,
                                   ),
                                 ],
                               ),

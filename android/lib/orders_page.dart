@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'core/constants/api_constants.dart';
 import 'order_detail_page.dart';
+import 'payment_page.dart';
 
 /// Halaman Daftar Pesanan (OrdersPage) untuk menampilkan riwayat transaksi belanja milik pengguna.
 /// Halaman ini mendukung:
@@ -36,6 +37,7 @@ class _OrdersPageState extends State<OrdersPage> {
     {'label': 'Pending', 'value': 'PENDING'},
     {'label': 'Diproses', 'value': 'DIPROSES'},
     {'label': 'Selesai', 'value': 'SELESAI'},
+    {'label': 'Batal', 'value': 'DIBATALKAN'},
   ];
 
   @override
@@ -102,7 +104,24 @@ class _OrdersPageState extends State<OrdersPage> {
       MaterialPageRoute(
         builder: (context) => OrderDetailPage(orderId: orderId),
       ),
-    );
+    ).then((value) {
+      if (value == true) {
+        _fetchOrders();
+      }
+    });
+  }
+
+  void _openPayment(dynamic order) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PaymentPage(order: order),
+      ),
+    ).then((value) {
+      if (value == true) {
+        _fetchOrders();
+      }
+    });
   }
 
   /// Mendapatkan URL gambar produk dari backend.
@@ -161,32 +180,58 @@ class _OrdersPageState extends State<OrdersPage> {
         return {'bg': const Color(0xFFBCEAE2), 'fg': const Color(0xFF15746A)};
       case 'SELESAI':
         return {'bg': const Color(0xFFC7EAC9), 'fg': const Color(0xFF1F7A32)};
+      case 'DIBATALKAN':
+        return {'bg': const Color(0xFFFDD8D8), 'fg': const Color(0xFFB71C1C)};
       default:
         return {'bg': Colors.grey.shade300, 'fg': Colors.grey.shade800};
     }
   }
 
   /// Membuat tombol aksi kontekstual berdasarkan status transaksi saat ini.
-  Widget _buildActionButton(String status, String orderId) {
+  Widget _buildActionButton(dynamic order) {
+    final status = order['status']?.toString() ?? '';
+    final orderId = order['id']?.toString() ?? '';
+    final paymentMethod = order['paymentMethod']?.toString() ?? '';
+    final isEWallet = paymentMethod != 'COD';
+
     switch (status) {
       case 'PENDING':
-        // Jika pembayaran tertunda, tampilkan tombol primer untuk membayar
-        return ElevatedButton(
-          onPressed: () => _openDetail(orderId),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _primaryColor,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+        if (isEWallet) {
+          // Jika pembayaran tertunda dan e-wallet, tampilkan tombol primer untuk membayar
+          return ElevatedButton(
+            onPressed: () => _openPayment(order),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _primaryColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
             ),
-          ),
-          child: const Text(
-            'Bayar Sekarang',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-          ),
-        );
+            child: const Text(
+              'Bayar Sekarang',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+            ),
+          );
+        } else {
+          // Jika COD, tampilkan tombol detail
+          return OutlinedButton(
+            onPressed: () => _openDetail(orderId),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.black87,
+              side: BorderSide(color: Colors.grey.shade400),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            child: const Text(
+              'Lihat Detail',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+            ),
+          );
+        }
       case 'DIPROSES':
         // Jika sedang diproses, tampilkan tombol melacak pesanan
         return OutlinedButton(
@@ -208,7 +253,18 @@ class _OrdersPageState extends State<OrdersPage> {
         // Default tombol lihat detail rincian belanja
         return OutlinedButton(
           onPressed: () => _openDetail(orderId),
-          child: const Text('Lihat Detail'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.black87,
+            side: BorderSide(color: Colors.grey.shade400),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+          child: const Text(
+            'Lihat Detail',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+          ),
         );
     }
   }
@@ -368,7 +424,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     ),
                   ],
                 ),
-                _buildActionButton(status, orderId),
+                _buildActionButton(order),
               ],
             ),
           ],

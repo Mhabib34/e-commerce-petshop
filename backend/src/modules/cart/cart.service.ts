@@ -25,9 +25,9 @@ export const cartService = {
     const variant = await prisma.productVariant.findUnique({
       where: { id: body.variantId },
     });
-    if (!variant) throw new NotFoundError("Product variant not found");
+    if (!variant) throw new NotFoundError("Varian produk tidak ditemukan");
     if (variant.stock < body.quantity) {
-      throw new ValidationError("Insufficient stock");
+      throw new ValidationError("Stok produk tidak mencukupi");
     }
 
     // Pastikan user memiliki keranjang belanja (buat keranjang baru jika belum ada)
@@ -38,21 +38,21 @@ export const cartService = {
   // Memperbarui kuantitas produk yang ada di keranjang belanja
   async updateItem(userId: string, itemId: string, body: UpdateCartItemBody) {
     const item = await cartRepository.findCartItemById(itemId);
-    if (!item) throw new NotFoundError("Cart item not found");
+    if (!item) throw new NotFoundError("Item keranjang tidak ditemukan");
     // Proteksi keamanan: pastikan item keranjang yang diakses memang milik user yang login
     if (item.cart.userId !== userId) throw new ForbiddenError();
 
     if (body.quantity <= 0) {
-      throw new ValidationError("Quantity must be greater than 0");
+      throw new ValidationError("Jumlah harus lebih dari 0");
     }
 
     // Validasi ulang kecukupan stok varian produk saat kuantitas diubah
     const variant = await prisma.productVariant.findUnique({
       where: { id: item.variantId },
     });
-    if (!variant) throw new NotFoundError("Product variant not found");
+    if (!variant) throw new NotFoundError("Varian produk tidak ditemukan");
     if (variant.stock < body.quantity) {
-      throw new ValidationError("Insufficient stock");
+      throw new ValidationError("Stok produk tidak mencukupi");
     }
 
     return cartRepository.updateItem(itemId, body.quantity);
@@ -61,7 +61,7 @@ export const cartService = {
   // Menghapus item dari keranjang belanja
   async deleteItem(userId: string, itemId: string) {
     const item = await cartRepository.findCartItemById(itemId);
-    if (!item) throw new NotFoundError("Cart item not found");
+    if (!item) throw new NotFoundError("Item keranjang tidak ditemukan");
     if (item.cart.userId !== userId) throw new ForbiddenError();
     await cartRepository.deleteItem(itemId);
   },

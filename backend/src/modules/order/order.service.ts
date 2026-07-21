@@ -23,8 +23,14 @@ export const orderService = {
       limit,
     });
 
+    const processedItems = [];
+    for (const order of items) {
+      const processed = await this.checkAndExpireOrder(order);
+      processedItems.push(processed);
+    }
+
     return {
-      items,
+      items: processedItems,
       meta: {
         total,
         page,
@@ -36,9 +42,11 @@ export const orderService = {
 
   // Mengambil detail pesanan tunggal milik user bersangkutan (mencegah akses pesanan user lain)
   async getMyOrderById(userId: string, orderId: string) {
-    const order = await orderRepository.findById(orderId);
-    if (!order) throw new NotFoundError("Order not found");
+    let order = await orderRepository.findById(orderId);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
     if (order.userId !== userId) throw new ForbiddenError();
+    order = await this.checkAndExpireOrder(order);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
     return order;
   },
 
@@ -50,7 +58,7 @@ export const orderService = {
   async checkout(userId: string, body: CreateOrderBody) {
     const cart = await cartRepository.findCartByUserId(userId);
     if (!cart || cart.items.length === 0) {
-      throw new ValidationError("Cart is empty");
+      throw new ValidationError("Keranjang belanja kosong");
     }
 
     // Tentukan item mana yang akan di-checkout
@@ -64,7 +72,7 @@ export const orderService = {
 
       if (selectedItems.length === 0) {
         throw new ValidationError(
-          "No matching cart items found for the given cartItemIds"
+          "Item keranjang belanja tidak ditemukan"
         );
       }
 
@@ -75,7 +83,7 @@ export const orderService = {
           (id) => !foundIds.includes(id)
         );
         throw new ValidationError(
-          `Invalid cart item IDs: ${invalidIds.join(", ")}`
+          `Item keranjang tidak valid: ${invalidIds.join(", ")}`
         );
       }
     }
@@ -84,7 +92,7 @@ export const orderService = {
     for (const item of selectedItems) {
       if (item.variant.stock < item.quantity) {
         throw new ValidationError(
-          `Insufficient stock for variant: ${item.variant.name}`
+          `Stok produk tidak mencukupi untuk varian: ${item.variant.name}`
         );
       }
     }
@@ -152,13 +160,13 @@ export const orderService = {
     });
 
     if (!variant) {
-      throw new NotFoundError("Product variant not found");
+      throw new NotFoundError("Varian produk tidak ditemukan");
     }
 
     // Validasi kecukupan stok varian
     if (variant.stock < body.quantity) {
       throw new ValidationError(
-        `Insufficient stock for variant: ${variant.name}`
+        `Stok produk tidak mencukupi untuk varian: ${variant.name}`
       );
     }
 
@@ -226,16 +234,113 @@ export const orderService = {
   // Memperbarui status pesanan dengan pengecekan transisi alur yang valid (State Flow Validation)
   async updateStatus(orderId: string, body: UpdateOrderStatusBody) {
     const order = await orderRepository.findById(orderId);
-    if (!order) throw new NotFoundError("Order not found");
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
 
     const expectedNext = STATUS_FLOW[order.status];
     // Pastikan transisi status berurutan (misal: PENDING -> DIPROSES) dan tidak bisa lompat atau mundur
     if (body.status !== expectedNext) {
       throw new ValidationError(
-        `Invalid status transition: ${order.status} → ${body.status}. Expected: ${expectedNext}`
+        `Perubahan status tidak valid: ${order.status} → ${body.status}. Seharusnya: ${expectedNext}`
       );
     }
 
     return orderRepository.updateStatus(orderId, body.status);
+  },
+
+  // Memproses pembayaran pesanan oleh customer
+  async payOrder(userId: string, orderId: string) {
+    let order = await orderRepository.findById(orderId);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
+    if (order.userId !== userId) throw new ForbiddenError();
+    
+    order = await this.checkAndExpireOrder(order);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
+    if (order.status !== "PENDING") {
+      throw new ValidationError("Pesanan sudah dibayar atau selesai");
+    }
+    
+    if (order.paymentMethod === "COD") {
+      throw new ValidationError("Pesanan COD tidak dapat dibayar menggunakan e-wallet");
+    }
+
+    return orderRepository.updateStatus(orderId, "DIPROSES");
+  },
+
+  // Membatalkan pesanan oleh customer
+  async cancelOrder(userId: string, orderId: string) {
+    const order = await orderRepository.findById(orderId);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
+    if (order.userId !== userId) throw new ForbiddenError();
+
+    if (order.status !== "PENDING") {
+      throw new ValidationError("Hanya pesanan PENDING yang dapat dibatalkan");
+    }
+
+    // Kembalikan stok untuk setiap item di order secara atomik
+    await prisma.$transaction(async (tx) => {
+      for (const item of order.items) {
+        await tx.productVariant.update({
+          where: { id: item.variantId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: "DIBATALKAN" },
+      });
+    });
+
+    return orderRepository.findById(orderId);
+  },
+
+  // Helper internal untuk membatalkan pesanan secara otomatis (lazy cancellation) jika melebihi 15 menit
+  async checkAndExpireOrder(order: any) {
+    if (
+      order.status === "PENDING" &&
+      order.paymentMethod !== "COD" &&
+      Date.now() - new Date(order.createdAt).getTime() > 15 * 60 * 1000
+    ) {
+      // Kembalikan stok untuk setiap item di order secara atomik
+      await prisma.$transaction(async (tx) => {
+        for (const item of order.items) {
+          await tx.productVariant.update({
+            where: { id: item.variantId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+
+        await tx.order.update({
+          where: { id: order.id },
+          data: { status: "DIBATALKAN" },
+        });
+      });
+
+      // Kembalikan objek order terupdate
+      const updated = await orderRepository.findById(order.id);
+      return updated || order;
+    }
+    return order;
+  },
+
+  // Memperbarui metode pembayaran pesanan oleh customer (jika status masih PENDING)
+  async updatePaymentMethod(userId: string, orderId: string, paymentMethod: any) {
+    let order = await orderRepository.findById(orderId);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
+    if (order.userId !== userId) throw new ForbiddenError();
+
+    order = await this.checkAndExpireOrder(order);
+    if (!order) throw new NotFoundError("Pesanan tidak ditemukan");
+    if (order.status !== "PENDING") {
+      throw new ValidationError("Hanya pesanan PENDING yang dapat diubah metode pembayarannya");
+    }
+
+    // Update di database
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { paymentMethod },
+    });
+
+    return orderRepository.findById(orderId);
   },
 };
