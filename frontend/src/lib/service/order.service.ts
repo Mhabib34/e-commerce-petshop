@@ -11,9 +11,10 @@ export type GetOrdersParams = {
 
 /**
  * Mengambil daftar seluruh pesanan pelanggan (khusus halaman admin) dengan dukungan pagination dan filter.
+ * Menerima AbortSignal untuk membatalkan request saat navigasi cepat.
  */
-export const getAdminOrders = async (params: GetOrdersParams = {}) => {
-	const { data } = await api.get('/admin/orders', { params });
+export const getAdminOrders = async (params: GetOrdersParams = {}, signal?: AbortSignal) => {
+	const { data } = await api.get('/admin/orders', { params, signal });
 	return data;
 };
 

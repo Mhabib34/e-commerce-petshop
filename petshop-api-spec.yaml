@@ -485,6 +485,7 @@ components:
               example: 80
             ordersByStatus:
               type: object
+              description: Jumlah pesanan di-group berdasarkan status. Perhitungan difilter berdasarkan parameter 'period'.
               properties:
                 PENDING:
                   type: integer
@@ -1704,13 +1705,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: range
+        - name: period
           in: query
           schema:
             type: string
             enum: [7d, 30d]
             default: 7d
-          description: Rentang waktu untuk grafik revenue
+          description: Rentang waktu untuk grafik revenue dan status pesanan (ordersByStatus)
       responses:
         '200':
           description: Data dashboard

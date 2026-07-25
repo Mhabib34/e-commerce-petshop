@@ -82,7 +82,9 @@
 									? 'bg-[#FEF08A] text-yellow-800'
 									: order.status === 'DIPROSES'
 										? 'bg-[#DBEAFE] text-blue-800'
-										: 'bg-[#D1FAE5] text-green-800'}"
+										: order.status === 'SELESAI'
+											? 'bg-[#D1FAE5] text-green-800'
+											: 'bg-[#FEE2E2] text-red-800'}"
 							>
 								{order.status}
 							</span>

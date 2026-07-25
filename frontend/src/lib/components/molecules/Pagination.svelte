@@ -38,8 +38,7 @@
 			</button>
 
 			<!-- List Halaman (Halaman 1 sampai 3) -->
-			{#each Array(Math.min(3, meta.totalPages)) as idx (idx)}
-				{@const i = idx}
+			{#each Array.from({ length: Math.min(3, meta.totalPages) }, (_, i) => i) as i (i)}
 				<button
 					onclick={() => (currentPage = i + 1)}
 					class="w-8 h-8 rounded flex items-center justify-center font-bold transition-colors cursor-pointer {currentPage ===

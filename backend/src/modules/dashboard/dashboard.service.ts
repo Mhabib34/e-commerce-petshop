@@ -11,7 +11,7 @@ export const dashboardService = {
 
     // Tarik data statistik, chart pendapatan, dan daftar pesanan terbaru secara paralel
     const [stats, revenueChart, recentOrders] = await Promise.all([
-      dashboardRepository.getStats(),
+      dashboardRepository.getStats(days),
       dashboardRepository.getRevenueChart(days),
       dashboardRepository.getRecentOrders(),
     ]);
