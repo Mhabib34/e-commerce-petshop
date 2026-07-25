@@ -1,9 +1,15 @@
 import { prisma } from "../../config/prisma.ts";
 
 export const dashboardRepository = {
-  // Mengambil total pesanan, total produk, total customer, dan total revenue (pendapatan sukses)
-  async getStats() {
-    const [totalOrders, totalProducts, totalCustomers, revenueResult] =
+  // Mengambil total pesanan, total produk, total customer, total revenue (pendapatan sukses), dan pesanan berdasarkan status
+  async getStats(days?: number) {
+    const since = new Date();
+    if (days) {
+      since.setDate(since.getDate() - days);
+      since.setHours(0, 0, 0, 0);
+    }
+
+    const [totalOrders, totalProducts, totalCustomers, revenueResult, statusGroups] =
       await Promise.all([
         prisma.order.count(),
         prisma.product.count(),
@@ -12,13 +18,24 @@ export const dashboardRepository = {
           _sum: { totalPrice: true },
           where: { status: "SELESAI" }, // Hanya hitung pesanan dengan status SELESAI
         }),
+        prisma.order.groupBy({
+          by: ["status"],
+          _count: true,
+          where: days ? { createdAt: { gte: since } } : undefined,
+        }),
       ]);
+
+    const ordersByStatus = statusGroups.reduce((acc, curr) => {
+      acc[curr.status] = curr._count;
+      return acc;
+    }, {} as Record<string, number>);
 
     return {
       totalOrders,
       totalProducts,
       totalCustomers,
       totalRevenue: Number(revenueResult._sum.totalPrice ?? 0),
+      ordersByStatus,
     };
   },
 

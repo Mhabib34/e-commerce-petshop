@@ -878,6 +878,10 @@
 		background: #dbeafe;
 		color: #2563eb;
 	}
+	.status-dibatalkan {
+		background: #fee2e2;
+		color: #ef4444;
+	}
 
 	/* Responsive */
 	@media (max-width: 1024px) {

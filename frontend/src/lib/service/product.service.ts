@@ -10,9 +10,10 @@ export type GetProductsParams = {
 
 /**
  * Mengambil daftar produk dari backend dengan parameter pencarian, kategori, dan pagination.
+ * Menerima AbortSignal untuk membatalkan request saat navigasi cepat.
  */
-export const getProducts = async (params: GetProductsParams = {}) => {
-	const { data } = await api.get('/products', { params });
+export const getProducts = async (params: GetProductsParams = {}, signal?: AbortSignal) => {
+	const { data } = await api.get('/products', { params, signal });
 	return data;
 };
 
